@@ -11,7 +11,11 @@ import {
 } from "./gateway-oauth";
 import { MastodonProviderAdapter } from "./mastodon";
 import { MockSocialProviderAdapter } from "./mock";
-import { NativeOAuthAdapterStub } from "./native-oauth-stub";
+import { NativeOAuthProviderAdapter } from "./native-oauth";
+import {
+  NATIVE_OAUTH_PROVIDER_IDS,
+  isNativeOAuthProvider,
+} from "./oauth-core";
 import type { ProviderAuthTier, SocialProviderAdapter } from "./types";
 
 const mockAdapters = new Map<SocialProviderId, SocialProviderAdapter>(
@@ -35,10 +39,10 @@ const gatewayOAuthAdapters = new Map<SocialProviderId, SocialProviderAdapter>([
   ],
 ]);
 
-const nativeStubAdapters = new Map<SocialProviderId, SocialProviderAdapter>(
-  SOCIAL_PROVIDERS.map((provider) => [
+const nativeOAuthAdapters = new Map<SocialProviderId, SocialProviderAdapter>(
+  NATIVE_OAUTH_PROVIDER_IDS.map((provider) => [
     provider,
-    new NativeOAuthAdapterStub(provider),
+    new NativeOAuthProviderAdapter(provider),
   ]),
 );
 
@@ -58,9 +62,9 @@ export function getProviderAdapter(
 /**
  * Resolves the concrete adapter across all 3 tiers:
  * - Tier 0 (`mock`): Dry-run adapter (default)
- * - Tier 1 (`token`): Direct token / app-password adapters (Bluesky, Mastodon)
+ * - Tier 1 (`token`): Direct token / app-password / webhook adapters (Bluesky, Mastodon, Discord)
  * - Tier 2 (`gateway_oauth`): EveryApp Gateway / Composio OAuth (X, Slack)
- * - Tier 3 (`native_oauth`): Direct OAuth hook stub
+ * - Tier 3 (`native_oauth`): Direct native OAuth 2.0 adapters (LinkedIn, Threads, Instagram, Facebook, YouTube, TikTok, Pinterest, Reddit)
  */
 export function resolveProviderAdapter(
   provider: SocialProviderId,
@@ -86,7 +90,12 @@ export function resolveProviderAdapter(
     }
     return gatewayOAuthAdapters.get(provider)!;
   }
-  return nativeStubAdapters.get(provider) ?? new NativeOAuthAdapterStub(provider);
+  if (!isNativeOAuthProvider(provider)) {
+    throw new Error(
+      `Tier 3 direct native OAuth is not available for "${provider}".`,
+    );
+  }
+  return nativeOAuthAdapters.get(provider)!;
 }
 
 export { GATEWAY_OAUTH_PROVIDERS, isGatewaySocialProvider };

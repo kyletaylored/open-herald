@@ -3,6 +3,7 @@ import { z } from "zod";
 import * as channels from "@/server/channels";
 import * as dispatch from "@/server/dispatch";
 import * as posts from "@/server/posts";
+import * as scheduleSlots from "@/server/scheduleSlots";
 
 export const tools = defineTools(
   {
@@ -64,6 +65,25 @@ export const tools = defineTools(
       handler: async (input, { user }) =>
         (await posts.deletePost(user.orgId, input)) ??
         raise("No post found with that id."),
+    },
+    list_schedule_slots: {
+      description:
+        "List recurring weekly posting time slots for the organization.",
+      risk: "read",
+      input: z.object({}).strict(),
+      handler: (_input, { user }) =>
+        scheduleSlots.listScheduleSlots(user.orgId),
+    },
+    get_next_open_slot: {
+      description:
+        "Calculate the next open UTC posting slot for the organization or a specific channel.",
+      risk: "read",
+      input: scheduleSlots.nextSlotInput,
+      handler: (input, { user }) =>
+        scheduleSlots.computeNextOpenSlotUtc(user.orgId, {
+          channelId: input?.channelId ?? null,
+          after: input?.after ? new Date(input.after) : undefined,
+        }),
     },
   },
   {

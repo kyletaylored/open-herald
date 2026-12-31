@@ -201,7 +201,10 @@ async function getChannelWithCredentials(
   if (!row) return null;
 
   let decryptedSecret: string | undefined;
-  if (row.authTier === "token" && row.credentialsEncrypted) {
+  if (
+    (row.authTier === "token" || row.authTier === "native_oauth") &&
+    row.credentialsEncrypted
+  ) {
     decryptedSecret = await decryptChannelSecret(row.credentialsEncrypted, env);
   }
 
@@ -357,7 +360,22 @@ export async function checkChannelHealth(
   }
 
   const adapter = resolveProviderAdapter(context.provider, context.authTier);
-  const result = await adapter.checkConnectionHealth(context, runtime);
+  const result = await adapter.checkConnectionHealth(context, {
+    ...runtime,
+    onTokenRefreshed: async (serializedBundle: string) => {
+      const reEncrypted = await encryptChannelSecret(
+        serializedBundle,
+        runtime?.env,
+      );
+      await db
+        .update(channels)
+        .set({
+          credentialsEncrypted: reEncrypted,
+          updatedAt: new Date().toISOString(),
+        })
+        .where(and(eq(channels.orgId, orgId), eq(channels.id, channelId)));
+    },
+  });
   const now = new Date().toISOString();
   const persistedState: ConnectionState =
     result.state === "mock" ? "connected" : result.state;

@@ -17,6 +17,7 @@ import { Route as HealthRouteImport } from './routes/health'
 import { Route as ApiMediaIdRouteImport } from './routes/api/media/$id'
 import { Route as ApiMediaUploadRouteImport } from './routes/api/media/upload'
 import { Route as ApiOauthProviderCallbackRouteImport } from './routes/api/oauth/$provider/callback'
+import { Route as ApiOauthProviderStartRouteImport } from './routes/api/oauth/$provider/start'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -59,6 +60,11 @@ const ApiOauthProviderCallbackRoute =
     path: '/api/oauth/$provider/callback',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiOauthProviderStartRoute = ApiOauthProviderStartRouteImport.update({
+  id: '/api/oauth/$provider/start',
+  path: '/api/oauth/$provider/start',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -69,6 +75,7 @@ export interface FileRoutesByFullPath {
   '/api/media/$id': typeof ApiMediaIdRoute
   '/api/media/upload': typeof ApiMediaUploadRoute
   '/api/oauth/$provider/callback': typeof ApiOauthProviderCallbackRoute
+  '/api/oauth/$provider/start': typeof ApiOauthProviderStartRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -79,6 +86,7 @@ export interface FileRoutesByTo {
   '/api/media/$id': typeof ApiMediaIdRoute
   '/api/media/upload': typeof ApiMediaUploadRoute
   '/api/oauth/$provider/callback': typeof ApiOauthProviderCallbackRoute
+  '/api/oauth/$provider/start': typeof ApiOauthProviderStartRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -90,6 +98,7 @@ export interface FileRoutesById {
   '/api/media/$id': typeof ApiMediaIdRoute
   '/api/media/upload': typeof ApiMediaUploadRoute
   '/api/oauth/$provider/callback': typeof ApiOauthProviderCallbackRoute
+  '/api/oauth/$provider/start': typeof ApiOauthProviderStartRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -102,6 +111,7 @@ export interface FileRouteTypes {
     | '/api/media/$id'
     | '/api/media/upload'
     | '/api/oauth/$provider/callback'
+    | '/api/oauth/$provider/start'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -112,6 +122,7 @@ export interface FileRouteTypes {
     | '/api/media/$id'
     | '/api/media/upload'
     | '/api/oauth/$provider/callback'
+    | '/api/oauth/$provider/start'
   id:
     | '__root__'
     | '/'
@@ -122,6 +133,7 @@ export interface FileRouteTypes {
     | '/api/media/$id'
     | '/api/media/upload'
     | '/api/oauth/$provider/callback'
+    | '/api/oauth/$provider/start'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -133,6 +145,7 @@ export interface RootRouteChildren {
   ApiMediaIdRoute: typeof ApiMediaIdRoute
   ApiMediaUploadRoute: typeof ApiMediaUploadRoute
   ApiOauthProviderCallbackRoute: typeof ApiOauthProviderCallbackRoute
+  ApiOauthProviderStartRoute: typeof ApiOauthProviderStartRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -193,6 +206,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOauthProviderCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/oauth/$provider/start': {
+      id: '/api/oauth/$provider/start'
+      path: '/api/oauth/$provider/start'
+      fullPath: '/api/oauth/$provider/start'
+      preLoaderRoute: typeof ApiOauthProviderStartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -205,6 +225,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMediaIdRoute: ApiMediaIdRoute,
   ApiMediaUploadRoute: ApiMediaUploadRoute,
   ApiOauthProviderCallbackRoute: ApiOauthProviderCallbackRoute,
+  ApiOauthProviderStartRoute: ApiOauthProviderStartRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

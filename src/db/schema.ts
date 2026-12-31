@@ -230,3 +230,32 @@ export const dispatchLogs = sqliteTable(
     index("dispatch_logs_org_created_idx").on(table.orgId, table.createdAt),
   ],
 );
+
+export const scheduleSlots = sqliteTable(
+  "schedule_slots",
+  {
+    id: text("id").primaryKey(),
+    orgId: text("org_id").notNull(),
+    createdByUserId: text("created_by_user_id").notNull(),
+    // Null = org-wide default slot; non-null = channel-specific slot.
+    channelId: text("channel_id").references(() => channels.id, {
+      onDelete: "cascade",
+    }),
+    // 0 = Sunday .. 6 = Saturday
+    dayOfWeek: integer("day_of_week").notNull(),
+    // 24-hour "HH:MM" in `timezone`
+    timeOfDay: text("time_of_day").notNull(),
+    timezone: text("timezone").notNull().default("UTC"),
+    enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(current_timestamp)`),
+  },
+  (table) => [
+    index("schedule_slots_org_channel_day_idx").on(
+      table.orgId,
+      table.channelId,
+      table.dayOfWeek,
+    ),
+  ],
+);

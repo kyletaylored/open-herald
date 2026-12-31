@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router";
 import {
   CalendarClock,
+  Clock,
   Plus,
   Save,
   Send,
@@ -32,6 +33,7 @@ import { getChannels } from "@/serverFunctions/channels";
 import { publishPostNow } from "@/serverFunctions/dispatch";
 import { deleteMediaAsset, getMediaAssets } from "@/serverFunctions/media";
 import { getPost, savePost } from "@/serverFunctions/posts";
+import { getNextOpenSlot } from "@/serverFunctions/scheduleSlots";
 import {
   PROVIDER_SPECS,
   validateProviderContent,
@@ -169,6 +171,53 @@ function ComposerPage() {
         ? prev.filter((id) => id !== channelId)
         : [...prev, channelId],
     );
+  }
+
+  async function handleAddToNextSlot() {
+    setError(null);
+    if (selectedChannelIds.length === 0) {
+      setError("Select at least one target channel.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const slot = await getNextOpenSlot({
+        data: {
+          channelId:
+            selectedChannelIds.length === 1 ? selectedChannelIds[0] : null,
+        },
+      });
+      if (!slot) {
+        setError(
+          "No enabled posting time slots configured. Add slots on the Channels page first.",
+        );
+        return;
+      }
+      await savePost({
+        data: {
+          id: existingPost?.id,
+          title: title.trim() || null,
+          status: "scheduled",
+          scheduledAt: slot.scheduledAt,
+          items,
+          targets: selectedChannelIds.map((channelId) => ({
+            channelId,
+            overrideContent: overrides[channelId]?.trim()
+              ? overrides[channelId]
+              : null,
+          })),
+        },
+      });
+      toast.success(
+        `Queued for ${new Date(slot.scheduledAt).toLocaleString()}`,
+      );
+      await router.invalidate();
+      await navigate({ to: "/" });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to queue post.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleSave(mode: "draft" | "scheduled" | "publish_now") {
@@ -516,6 +565,14 @@ function ComposerPage() {
               >
                 <CalendarClock className="size-4" />
                 Schedule Post
+              </Button>
+              <Button
+                variant="outline"
+                disabled={saving}
+                onClick={() => void handleAddToNextSlot()}
+              >
+                <Clock className="size-4" />
+                Add to Next Slot
               </Button>
               <Button
                 disabled={saving}

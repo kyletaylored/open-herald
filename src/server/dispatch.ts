@@ -14,7 +14,10 @@ import {
   type ProviderRuntimeContext,
   resolveProviderAdapter,
 } from "./providers";
-import { decryptChannelSecret } from "./providers/security";
+import {
+  decryptChannelSecret,
+  encryptChannelSecret,
+} from "./providers/security";
 
 export type DispatchTrigger = "cron" | "manual" | "publish_now" | "retry";
 
@@ -216,7 +219,10 @@ async function executeClaimedPost(
     const startedAt = Date.now();
     try {
       let decryptedSecret: string | undefined;
-      if (channel.authTier === "token" && channel.credentialsEncrypted) {
+      if (
+        (channel.authTier === "token" || channel.authTier === "native_oauth") &&
+        channel.credentialsEncrypted
+      ) {
         decryptedSecret = await decryptChannelSecret(
           channel.credentialsEncrypted,
           runtime?.env,
@@ -247,6 +253,24 @@ async function executeClaimedPost(
         {
           ...runtime,
           isBackground: runtime?.isBackground ?? trigger === "cron",
+          onTokenRefreshed: async (serializedBundle: string) => {
+            const reEncrypted = await encryptChannelSecret(
+              serializedBundle,
+              runtime?.env,
+            );
+            await db
+              .update(channels)
+              .set({
+                credentialsEncrypted: reEncrypted,
+                updatedAt: new Date().toISOString(),
+              })
+              .where(
+                and(
+                  eq(channels.orgId, post.orgId),
+                  eq(channels.id, channel.id),
+                ),
+              );
+          },
         },
       );
       const latencyMs = Math.max(0, Date.now() - startedAt);

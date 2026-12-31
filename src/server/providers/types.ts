@@ -79,6 +79,8 @@ export interface ProviderRuntimeContext {
   fetchImpl?: typeof fetch;
   returnTo?: string;
   isBackground?: boolean;
+  // Invoked when a Tier 3 OAuth adapter refreshes an expiring token bundle so the caller can persist it encrypted.
+  onTokenRefreshed?: (serializedBundle: string) => Promise<void>;
 }
 
 export class ProviderReconnectError extends Error {

@@ -39,7 +39,7 @@ export default defineEveryApp({
   // Optional provider credentials and Gateway OAuth capabilities.
   // The app runs out-of-the-box with the Tier 0 Mock/Dry-Run adapter when unset.
   features: {
-    ai_drafting: {
+    "ai-drafting": {
       name: "AI Caption Adaptation",
       why: "Adapts base posts to each platform's tone and character limit via the EveryApp Gateway.",
       providers: ["openrouter"],

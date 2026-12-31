@@ -43,7 +43,7 @@ OpenHerald separates scheduling, previews, and dispatch from how each social pla
 | **Tier 0 — Mock / Dry-Run** | None (default) | Enabled by default for all 13 platforms so `pnpm dev`, previews, cron scheduling, and tests work with zero external keys. Toggle **Simulate fail** or add `[FAIL_MOCK]` in a post to test retry flows and sanitized error logs. |
 | **Tier 1 — Direct Token / App Password** | Encrypted secret in D1 | Low-friction live publishing for **Bluesky** (AT Protocol handle + app password), **Mastodon** (instance URL + access token), and **Discord** (validated webhook URL), including real **R2 media uploads** and thread chaining where supported. Instance/webhook URLs are validated against SSRF rules (public HTTPS only), and secrets are encrypted at rest with **AES-256-GCM** using `OPEN_HERALD_CREDENTIAL_KEY`. |
 | **Tier 2 — EveryApp Gateway / Composio OAuth** | Brokered by Gateway | Uses EveryApp's built-in OAuth broker (`integrationFetch()`, `integrationStatus()`, `connectUrl()`) for **X** (`x-oauth`) and **Slack** (`slack`, which also works via Composio). Zero raw OAuth client secrets or refresh tokens are stored in OpenHerald's database. UI tracks **Connected via Gateway**, **Needs Reconnect**, and **Disconnected** states. |
-| **Tier 3 — Direct Native OAuth Hooks** | Extensible stub | Reserved adapter contract (`native-oauth-stub.ts`) and private callback route (`/api/oauth/:provider/callback`, HTTP `501`) for platforms that require full OAuth app review later (LinkedIn, Meta, YouTube, TikTok, etc.). |
+| **Tier 3 — Direct Native OAuth 2.0** | Encrypted token bundle in D1 | Full OAuth 2.0 PKCE + encrypted state flow (`/api/oauth/:provider/start` & `/callback`), automatic token refresh, and live HTTP publish adapters for **LinkedIn**, **Threads**, **Instagram**, **Facebook**, **YouTube**, **TikTok**, **Pinterest**, and **Reddit**. |
 
 ## Supported Platforms
 
@@ -53,17 +53,17 @@ OpenHerald includes specs, validation rules, live preview cards, and optional cr
 | --- | --- | ---: | ---: | ---: | --- | --- |
 | X (Twitter) | `x` | 280 | 4 | 25 | No | Tier 2 (`x-oauth`) + Tier 0 |
 | Bluesky | `bluesky` | 300 | 4 | 25 | No | Tier 1 (Token) + Tier 0 |
-| Threads | `threads` | 500 | 10 | 20 | No | Tier 3 (Hook) + Tier 0 |
+| Threads | `threads` | 500 | 10 | 20 | No | Tier 3 (OAuth) + Tier 0 |
 | Mastodon | `mastodon` | 500 | 4 | 20 | No | Tier 1 (Token) + Tier 0 |
-| Pinterest | `pinterest` | 500 | 1 | 1 | Yes | Tier 3 (Hook) + Tier 0 |
+| Pinterest | `pinterest` | 500 | 1 | 1 | Yes | Tier 3 (OAuth) + Tier 0 |
 | Discord | `discord` | 2,000 | 10 | 1 | No | Tier 1 (Webhook) + Tier 0 |
-| Instagram | `instagram` | 2,200 | 10 | 1 | Yes | Tier 3 (Hook) + Tier 0 |
-| TikTok | `tiktok` | 2,200 | 10 | 1 | Yes | Tier 3 (Hook) + Tier 0 |
-| LinkedIn | `linkedin` | 3,000 | 9 | 1 | No | Tier 3 (Hook) + Tier 0 |
+| Instagram | `instagram` | 2,200 | 10 | 1 | Yes | Tier 3 (OAuth) + Tier 0 |
+| TikTok | `tiktok` | 2,200 | 10 | 1 | Yes | Tier 3 (OAuth) + Tier 0 |
+| LinkedIn | `linkedin` | 3,000 | 9 | 1 | No | Tier 3 (OAuth) + Tier 0 |
 | Slack | `slack` | 4,000 | 10 | 1 | No | Tier 2 (`slack` / Composio) + Tier 0 |
-| YouTube | `youtube` | 5,000 | 1 | 1 | Yes | Tier 3 (Hook) + Tier 0 |
-| Reddit | `reddit` | 40,000 | 20 | 1 | No | Tier 3 (Hook) + Tier 0 |
-| Facebook | `facebook` | 63,206 | 10 | 1 | No | Tier 3 (Hook) + Tier 0 |
+| YouTube | `youtube` | 5,000 | 1 | 1 | Yes | Tier 3 (OAuth) + Tier 0 |
+| Reddit | `reddit` | 40,000 | 20 | 1 | No | Tier 3 (OAuth) + Tier 0 |
+| Facebook | `facebook` | 63,206 | 10 | 1 | No | Tier 3 (OAuth) + Tier 0 |
 
 See [`docs/PROVIDERS.md`](./docs/PROVIDERS.md) for full adapter details and local `.dev.vars` keys.
 
@@ -79,6 +79,8 @@ Your EveryApp Gateway automatically serves OpenHerald's tools at `https://<your-
 | `schedule_post` | `write` | Schedule a post for a UTC ISO-8601 timestamp. |
 | `run_dispatch` | `write` | Run the due-post dispatch engine immediately. |
 | `delete_post` | `write` (`destructive`) | Permanently delete a post. |
+| `list_schedule_slots` | `read` | List recurring weekly posting time slots for the organization. |
+| `get_next_open_slot` | `read` | Calculate the next open UTC posting slot for the org or a channel. |
 
 ## Self-Hosting
 
@@ -132,10 +134,10 @@ See [`docs/LOCAL_DEVELOPMENT.md`](./docs/LOCAL_DEVELOPMENT.md) for architecture 
 
 ## Roadmap
 
-Tracked in [GitHub Issues](https://github.com/kyletaylored/open-herald/issues):
-
-- Live Tier 3 direct OAuth adapters and callback implementations (LinkedIn, Instagram, Facebook, Threads, YouTube, TikTok, Pinterest, Reddit).
-- Recurring post queues and optimal posting time slots.
+All core MVP and v1 roadmap items tracked in [GitHub Issues](https://github.com/kyletaylored/open-herald/issues) are complete:
+- Tier 0 (Mock), Tier 1 (Bluesky, Mastodon, Discord), Tier 2 (X & Slack via Gateway OAuth / Composio), and Tier 3 (LinkedIn, Threads, Instagram, Facebook, YouTube, TikTok, Pinterest, Reddit direct OAuth 2.0 + token refresh).
+- Gateway-routed AI caption adaptation (`openrouter` via EveryApp Gateway).
+- Recurring weekly posting time slots (`schedule_slots`) and one-click "Add to Next Slot" queuing.
 
 ## Contributing
 

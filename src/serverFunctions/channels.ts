@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { env } from "cloudflare:workers";
 import { ensureUserMiddleware } from "@every-app/sdk/tanstack-start";
 import * as channels from "@/server/channels";
+import { getNativeOAuthConfigStatuses } from "@/server/providers/oauth-core";
 
 export const getChannels = createServerFn()
   .middleware([ensureUserMiddleware])
@@ -11,6 +12,12 @@ export const getGatewayStatuses = createServerFn()
   .middleware([ensureUserMiddleware])
   .handler(() =>
     channels.getGatewayProviderStatuses(env as unknown as Record<string, unknown>),
+  );
+
+export const getNativeOAuthStatuses = createServerFn()
+  .middleware([ensureUserMiddleware])
+  .handler(() =>
+    getNativeOAuthConfigStatuses(env as unknown as Record<string, unknown>),
   );
 
 export const createChannel = createServerFn({ method: "POST" })

@@ -462,8 +462,8 @@ describe("provider validation, security & 3-tier adapters", () => {
     ).rejects.toBeInstanceOf(ProviderReconnectError);
   });
 
-  it("Tier 3 native OAuth stub fails closed with clear message", async () => {
-    const stub = resolveProviderAdapter("linkedin", "native_oauth");
+  it("Tier 3 native OAuth adapter requires valid token bundle", async () => {
+    const adapter = resolveProviderAdapter("linkedin", "native_oauth");
     const channel = {
       id: "ch-li",
       orgId: "org-1",
@@ -478,14 +478,14 @@ describe("provider validation, security & 3-tier adapters", () => {
       gatewayProviderId: null,
       gatewayConnectionOwnerUserId: null,
     };
-    const health = await stub.checkConnectionHealth(channel);
+    const health = await adapter.checkConnectionHealth(channel);
     expect(health.ok).toBe(false);
-    expect(health.state).toBe("disconnected");
+    expect(health.state).toBe("needs_reconnect");
     await expect(
-      stub.publishPost(channel, {
+      adapter.publishPost(channel, {
         postId: "p-li",
         items: [{ position: 0, content: "Hello", media: [] }],
       }),
-    ).rejects.toThrow(/not implemented/i);
+    ).rejects.toBeInstanceOf(ProviderReconnectError);
   });
 });

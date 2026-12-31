@@ -1,5 +1,13 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { Activity, ExternalLink, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import {
+  Activity,
+  Clock,
+  ExternalLink,
+  KeyRound,
+  Plus,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/client/components/AppShell";
@@ -24,8 +32,15 @@ import {
   deleteChannel,
   getChannels,
   getGatewayStatuses,
+  getNativeOAuthStatuses,
   updateChannel,
 } from "@/serverFunctions/channels";
+import {
+  createScheduleSlot,
+  deleteScheduleSlot,
+  getScheduleSlots,
+  toggleScheduleSlot,
+} from "@/serverFunctions/scheduleSlots";
 import {
   PROVIDER_SPECS,
   SOCIAL_PROVIDERS,
@@ -34,15 +49,28 @@ import {
 
 export const Route = createFileRoute("/channels")({
   loader: async () => {
-    const [channels, gatewayStatuses] = await Promise.all([
-      getChannels(),
-      getGatewayStatuses(),
-    ]);
-    return { channels, gatewayStatuses };
+    const [channels, gatewayStatuses, nativeOAuthStatuses, scheduleSlots] =
+      await Promise.all([
+        getChannels(),
+        getGatewayStatuses(),
+        getNativeOAuthStatuses(),
+        getScheduleSlots(),
+      ]);
+    return { channels, gatewayStatuses, nativeOAuthStatuses, scheduleSlots };
   },
   head: () => ({ meta: [{ title: "Channels · OpenHerald" }] }),
   component: ChannelsPage,
 });
+
+const DAY_NAMES = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const;
 
 type FormAuthTier = "mock" | "token" | "gateway_oauth";
 
@@ -83,7 +111,8 @@ function connectionStateBadge(state: ConnectionState, authTier?: string) {
 }
 
 function ChannelsPage() {
-  const { channels, gatewayStatuses } = Route.useLoaderData();
+  const { channels, gatewayStatuses, nativeOAuthStatuses, scheduleSlots } =
+    Route.useLoaderData();
   const router = useRouter();
   const [authTier, setAuthTier] = useState<FormAuthTier>("mock");
   const [provider, setProvider] = useState<SocialProviderId>("x");
@@ -94,6 +123,15 @@ function ChannelsPage() {
   const [simulateFailure, setSimulateFailure] = useState(false);
   const [busy, setBusy] = useState(false);
   const [checkingId, setCheckingId] = useState<string | null>(null);
+  const [slotDay, setSlotDay] = useState("1");
+  const [slotTime, setSlotTime] = useState("09:00");
+  const [slotChannelId, setSlotChannelId] = useState("org");
+  const [slotTz, setSlotTz] = useState(
+    () =>
+      (typeof Intl !== "undefined" &&
+        Intl.DateTimeFormat().resolvedOptions().timeZone) ||
+      "UTC",
+  );
 
   const availableProviders: SocialProviderId[] =
     authTier === "token"
@@ -219,6 +257,43 @@ function ChannelsPage() {
       await router.invalidate();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Delete failed");
+    }
+  }
+
+  async function handleAddSlot(e: React.FormEvent) {
+    e.preventDefault();
+    try {
+      await createScheduleSlot({
+        data: {
+          channelId: slotChannelId === "org" ? null : slotChannelId,
+          dayOfWeek: Number(slotDay),
+          timeOfDay: slotTime,
+          timezone: slotTz.trim() || "UTC",
+        },
+      });
+      toast.success("Posting time slot added");
+      await router.invalidate();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to add slot");
+    }
+  }
+
+  async function handleToggleSlot(id: string, enabled: boolean) {
+    try {
+      await toggleScheduleSlot({ data: { id, enabled: !enabled } });
+      await router.invalidate();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update slot");
+    }
+  }
+
+  async function handleDeleteSlot(id: string) {
+    try {
+      await deleteScheduleSlot({ data: { id } });
+      toast.success("Time slot removed");
+      await router.invalidate();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete slot");
     }
   }
 
@@ -537,6 +612,173 @@ function ChannelsPage() {
         )}
       </div>
 
+      <div className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-xs">
+        <div className="flex items-center gap-2">
+          <Clock className="size-4 text-primary" />
+          <h2 className="text-sm font-semibold">
+            Recurring Posting Time Slots
+          </h2>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Define weekly time slots so authors can queue posts with one click
+          using &ldquo;Add to Next Slot&rdquo; in the Composer.
+        </p>
+
+        <form
+          onSubmit={(e) => void handleAddSlot(e)}
+          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="slot-day">Day</Label>
+            <Select
+              value={slotDay}
+              onValueChange={(v) => setSlotDay(v ?? "1")}
+            >
+              <SelectTrigger id="slot-day" className="w-full">
+                <SelectValue placeholder="Day" />
+              </SelectTrigger>
+              <SelectContent>
+                {DAY_NAMES.map((day, idx) => (
+                  <SelectItem key={day} value={String(idx)}>
+                    {day}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="slot-time">Time (24h)</Label>
+            <Input
+              id="slot-time"
+              type="time"
+              value={slotTime}
+              onChange={(e) => setSlotTime(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="slot-tz">Timezone (IANA)</Label>
+            <Input
+              id="slot-tz"
+              value={slotTz}
+              onChange={(e) => setSlotTz(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="slot-channel">Scope</Label>
+            <Select
+              value={slotChannelId}
+              onValueChange={(v) => setSlotChannelId(v ?? "org")}
+            >
+              <SelectTrigger id="slot-channel" className="w-full">
+                <SelectValue placeholder="Scope" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="org">Org-wide default</SelectItem>
+                {channels.map((ch) => (
+                  <SelectItem key={ch.id} value={ch.id}>
+                    {ch.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex items-end">
+            <Button type="submit" size="sm" className="w-full">
+              <Plus className="size-3.5" />
+              Add Slot
+            </Button>
+          </div>
+        </form>
+
+        {scheduleSlots.length > 0 && (
+          <ul className="divide-y divide-border rounded-lg border border-border">
+            {scheduleSlots.map((slot) => (
+              <li
+                key={slot.id}
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">
+                    {DAY_NAMES[slot.dayOfWeek]} · {slot.timeOfDay}
+                  </span>
+                  <span className="text-muted-foreground">{slot.timezone}</span>
+                  <Badge variant="outline" className="text-[10px]">
+                    {slot.channelName ?? "Org-wide"}
+                  </Badge>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={() => void handleToggleSlot(slot.id, slot.enabled)}
+                  >
+                    {slot.enabled ? "Enabled" : "Paused"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="Delete slot"
+                    className="text-muted-foreground hover:text-destructive"
+                    onClick={() => void handleDeleteSlot(slot.id)}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="space-y-3 rounded-xl border border-border bg-card p-5 shadow-xs">
+        <div className="flex items-center gap-2">
+          <KeyRound className="size-4 text-primary" />
+          <h2 className="text-sm font-semibold">
+            Tier 3 · Direct Native OAuth Providers
+          </h2>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Configure app credentials with{" "}
+          <code>everyapp configure open-herald</code> (or <code>.dev.vars</code>
+          ) to connect these platforms via OAuth 2.0 + automatic token refresh.
+        </p>
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          {nativeOAuthStatuses.map((item) => (
+            <div
+              key={item.provider}
+              className="flex flex-col justify-between gap-2 rounded-lg border border-border p-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <ProviderBadge provider={item.provider} compact />
+                <Badge
+                  variant={item.configured ? "secondary" : "outline"}
+                  className="text-[10px]"
+                >
+                  {item.configured ? "Configured" : "Not configured"}
+                </Badge>
+              </div>
+              <p className="text-[11px] text-muted-foreground">{item.label}</p>
+              {item.configured ? (
+                <Button
+                  variant="outline"
+                  size="xs"
+                  render={<a href={`/api/oauth/${item.provider}/start`} />}
+                >
+                  Connect via OAuth
+                  <ExternalLink className="size-3" />
+                </Button>
+              ) : (
+                <p className="truncate font-mono text-[10px] text-muted-foreground">
+                  {item.clientIdEnv}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+
       <div className="space-y-2 rounded-xl border border-border bg-card p-5 text-sm shadow-xs">
         <h2 className="font-semibold">Provider Setup Reference</h2>
         <ul className="list-inside list-disc space-y-1 text-xs text-muted-foreground">
@@ -546,8 +788,9 @@ function ChannelsPage() {
             test error recovery.
           </li>
           <li>
-            <strong>Tier 1 (Bluesky / Mastodon):</strong> Encrypted at rest with{" "}
-            <code>OPEN_HERALD_CREDENTIAL_KEY</code> (auto-generated on deploy).
+            <strong>Tier 1 (Bluesky / Mastodon / Discord):</strong> Encrypted at
+            rest with <code>OPEN_HERALD_CREDENTIAL_KEY</code> (auto-generated on
+            deploy).
           </li>
           <li>
             <strong>Tier 2 (Gateway OAuth / Composio):</strong> Run{" "}
@@ -556,9 +799,10 @@ function ChannelsPage() {
             <code>everyapp workspace composio on</code>.
           </li>
           <li>
-            <strong>Tier 3 (Direct Native OAuth Stubs):</strong> Callback hook
-            is reserved at <code>/api/oauth/:provider/callback</code> (returns
-            HTTP 501 until implemented).
+            <strong>Tier 3 (Direct Native OAuth):</strong> Uses{" "}
+            <code>/api/oauth/:provider/start</code> and{" "}
+            <code>/api/oauth/:provider/callback</code> with PKCE and encrypted
+            token refresh.
           </li>
         </ul>
       </div>
