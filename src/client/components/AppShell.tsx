@@ -1,14 +1,56 @@
-import { useRouterState } from "@tanstack/react-router";
-import { ChevronLeft } from "lucide-react";
+import { Link, useRouterState } from "@tanstack/react-router";
+import {
+  Activity,
+  CalendarDays,
+  ChevronLeft,
+  PenSquare,
+  Radio,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { ThemePreferenceRadio } from "@/client/components/ThemePreferenceMenuItems";
 
+const NAV_ITEMS = [
+  { to: "/", label: "Calendar", icon: CalendarDays },
+  { to: "/composer", label: "Composer", icon: PenSquare },
+  { to: "/channels", label: "Channels", icon: Radio },
+  { to: "/activity", label: "Activity", icon: Activity },
+] as const;
+
+export function OpenHeraldNav() {
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
+
+  return (
+    <nav
+      aria-label="OpenHerald navigation"
+      className="flex min-w-0 items-center gap-1 overflow-x-auto"
+    >
+      {NAV_ITEMS.map(({ to, label, icon: Icon }) => {
+        const active =
+          to === "/" ? pathname === "/" : pathname.startsWith(to);
+        return (
+          <Link
+            key={to}
+            to={to}
+            className={
+              active
+                ? "inline-flex shrink-0 items-center gap-1.5 rounded-md bg-muted px-2.5 py-1.5 text-sm font-medium text-foreground"
+                : "inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+            }
+          >
+            <Icon className="size-3.5" aria-hidden />
+            <span>{label}</span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
 /**
- * The frame every page sits in: a bar with the way back to the Gateway and
- * the theme pick, then one scrolling column. The document itself doesn't
- * scroll (src/client/styles/app.css); the column does. A page starts with a
- * `PageHeader`. An app with more than one page puts its tabs or links in
- * `nav`.
+ * The frame every page sits in: a bar with the way back to the Gateway,
+ * navigation tabs, and the theme pick, then one scrolling column.
  */
 export function AppShell({
   nav,
@@ -17,7 +59,6 @@ export function AppShell({
   nav?: ReactNode;
   children: ReactNode;
 }) {
-  // From the root route's loader (src/serverFunctions/gateway.ts).
   const gatewayUrl = useRouterState({
     select: (state) => {
       const root = state.matches[0]?.loaderData;
@@ -26,7 +67,7 @@ export function AppShell({
   });
   return (
     <div className="flex h-dvh flex-col">
-      <header className="shrink-0 border-b border-border">
+      <header className="shrink-0 border-b border-border bg-background">
         <div
           className={`${COLUMN} flex h-12 items-center justify-between gap-3`}
         >
@@ -37,16 +78,16 @@ export function AppShell({
                 className="inline-flex shrink-0 items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
               >
                 <ChevronLeft className="size-4" aria-hidden />
-                All apps
+                <span className="hidden sm:inline">All apps</span>
               </a>
             ) : null}
-            {nav}
+            {nav ?? <OpenHeraldNav />}
           </div>
           <ThemePreferenceRadio />
         </div>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <main className={`${COLUMN} space-y-10 pt-8 pb-24 md:pt-10`}>
+        <main className={`${COLUMN} space-y-8 pt-6 pb-24 md:pt-8`}>
           {children}
         </main>
       </div>
@@ -54,5 +95,4 @@ export function AppShell({
   );
 }
 
-/** The column the bar and the page share. */
-const COLUMN = "mx-auto w-full max-w-3xl px-4 md:px-10";
+const COLUMN = "mx-auto w-full max-w-6xl px-4 md:px-8";

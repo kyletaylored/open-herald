@@ -1,36 +1,120 @@
-# Open Herald
+# OpenHerald
 
-A private web app on Cloudflare behind your EveryApp Gateway. The Gateway signs people in; the app gets who they are. It starts as a todo list whose first screen shows who you are and what the app was allowed. Each person sees only their own todos: every query in `src/server/todos.ts` takes the signed-in user's id, and what an app shares between people is up to the app. Tell your coding agent what it should become: the notes it reads are in `AGENTS.md`.
+> Open-source social media scheduler and content calendar on Cloudflare
 
-## What's here
+OpenHerald is a private, self-hosted social publishing app built natively on [EveryApp](https://everyapp.com). If SaaS scheduling tools charge too much per channel or lock your workflow into someone else's cloud, OpenHerald runs entirely on your own Cloudflare account with D1, R2, and Cron Triggers.
 
-The todo list is the example; the rest is the plumbing that makes it an EveryApp app. Replace the example, keep the plumbing.
+> All-in-one social publishing workspace for you and your AI agent.
 
-- The example: `src/routes/index.tsx` (the page), `src/serverFunctions/` (what the page calls, each behind the signed-in user: the todos, and in `home.ts` the first screen's facts), `src/server/todos.ts` and its test (the queries), `src/db/schema.ts` and `drizzle/` (the table and its migrations), `src/tools.ts` (the same todos as tools for AI clients), `src/routes/health.ts` (a JSON endpoint without a page; private, like every route not named under `public` in `everyapp.config.ts`).
-- The plumbing: `everyapp.config.ts` (what the app is and what the Gateway allows it), `cloudflare.config.ts` (builds the Worker from it), `src/entry.worker.ts` (wraps the app in `everyApp()`, which verifies what the Gateway sent and serves the tools), `src/db/index.ts`, `src/env.d.ts`, `vite.config.ts`, `drizzle.config.ts`.
-- The shell: `src/routes/__root.tsx`, `src/router.tsx`, `src/serverFunctions/gateway.ts` (where the Gateway is). `src/routeTree.gen.ts` is generated.
-- The look, the one the open EveryApp apps share: `src/client/components/ui/` (shadcn components on Base UI, as files you own; `pnpm dlx shadcn@4.21.4 add <name>` adds another in the same style, from `components.json`), `src/client/components/` (`AppShell`, the frame every page sits in; `PageHeader`; `CopyButton`; the light, dark or system pick), `src/client/styles/app.css` (the colours, light and dark) and `src/client/lib/theme.ts` (the pick, shared with the launcher and every other app).
-- The skills: `.agents/skills/` and `.claude/skills/` hold links `everyapp create` makes to the CLI's own `everyapp` (runs the commands) and `build-every-app` (how to build one, with patterns from real apps), in `node_modules/everyapp/skills/`, so they always match the CLI the app pins. Your coding agent reads them, with `AGENTS.md`.
+Connect with Claude Code, ChatGPT, Codex, or Cursor through your EveryApp Gateway's MCP endpoint to list channels, draft posts, schedule updates, and trigger dispatches.
 
-## Run it
+<img width="100%" alt="OpenHerald Content Calendar" src="docs/screenshots/calendar.png" />
 
-```sh
-pnpm install   # done by `everyapp create`; needed after a fresh clone
-pnpm dev
+## Why use OpenHerald?
+
+- **Built-in MCP tools** for AI agents (read channels/posts, draft, schedule, dispatch, delete).
+- **Focused, fast UI** built with TanStack Start, React 19, Tailwind CSS v4, and Base UI primitives.
+- **No per-seat or per-channel subscriptions** — runs on your Cloudflare account behind your EveryApp Gateway.
+- **Strict multi-tenant isolation** — zero public routes, org-scoped D1 queries and R2 keys, redacted error logs, and no leaked credentials.
+- **Easy to fork and extend** with a clean `SocialProviderAdapter` interface.
+
+## Core Workflows
+
+- **Content Calendar & Queue** — Month/week calendar and filterable list view with quick rescheduling, publish now, duplicate, move to draft, and retry.
+- **Multi-Channel Composer & R2 Media Library** — Single-post or thread/carousel authoring, per-channel overrides, live character counters, MIME/size-validated R2 uploads, and live platform preview cards.
+- **Connected Channels** — Manage accounts across 13 platforms with built-in Mock/Dry-Run mode and simulated failure toggles.
+- **Idempotent Dispatch Engine** — Cloudflare Cron Trigger (`*/5 * * * *`) + manual "Run Dispatch Now" control using atomic `scheduled -> publishing` claims.
+- **Activity & Dispatch Log** — Overview metrics, publish history, dispatch latencies, sanitized error messages, and one-click retries.
+
+<img width="100%" alt="OpenHerald Composer with live platform previews" src="docs/screenshots/composer.png" />
+
+<img width="100%" alt="OpenHerald Connected Channels" src="docs/screenshots/channels.png" />
+
+<img width="100%" alt="OpenHerald Activity and Dispatch Log" src="docs/screenshots/activity.png" />
+
+## Supported Platforms
+
+OpenHerald includes specs, validation rules, live preview cards, and optional credential declarations in `everyapp.config.ts` for **13 platforms**:
+
+| Platform | ID | Char Limit | Max Media / Item | Max Thread Items | Media Required |
+| --- | --- | ---: | ---: | ---: | --- |
+| X (Twitter) | `x` | 280 | 4 | 25 | No |
+| Bluesky | `bluesky` | 300 | 4 | 25 | No |
+| Threads | `threads` | 500 | 10 | 20 | No |
+| Mastodon | `mastodon` | 500 | 4 | 20 | No |
+| Pinterest | `pinterest` | 500 | 1 | 1 | Yes |
+| Discord | `discord` | 2,000 | 10 | 1 | No |
+| Instagram | `instagram` | 2,200 | 10 | 1 | Yes |
+| TikTok | `tiktok` | 2,200 | 10 | 1 | Yes |
+| LinkedIn | `linkedin` | 3,000 | 9 | 1 | No |
+| Slack | `slack` | 4,000 | 10 | 1 | No |
+| YouTube | `youtube` | 5,000 | 1 | 1 | Yes |
+| Reddit | `reddit` | 40,000 | 20 | 1 | No |
+| Facebook | `facebook` | 63,206 | 10 | 1 | No |
+
+All 13 platforms currently run on the **Mock/Dry-Run adapter** so scheduling, validation, dispatching, and error recovery work end-to-end without API keys. See [`docs/PROVIDERS.md`](./docs/PROVIDERS.md) for credential setup and the adapter interface.
+
+## OpenHerald MCP Tools
+
+Your EveryApp Gateway automatically serves OpenHerald's tools at `https://<your-gateway>/mcp`:
+
+| Tool | Risk | Description |
+| --- | --- | --- |
+| `list_channels` | `read` | List connected social channels in the organization. |
+| `list_posts` | `read` | List posts with optional status, channel, and search filters. |
+| `create_draft_post` | `write` | Create a draft post targeting one or more channels. |
+| `schedule_post` | `write` | Schedule a post for a UTC ISO-8601 timestamp. |
+| `run_dispatch` | `write` | Run the due-post dispatch engine immediately. |
+| `delete_post` | `write` (`destructive`) | Permanently delete a post. |
+
+## Self-Hosting
+
+### Recommended: EveryApp
+
+Install on any EveryApp Gateway running in your Cloudflare account:
+
+```bash
+npm install -g everyapp
+everyapp setup --domain apps.yourcompany.com
+everyapp install https://github.com/kyletaylored/open-herald
 ```
 
-Open the address it prints. You're signed in as a test user. Ctrl+C stops it.
+To deploy directly from a local checkout:
 
-## Put it online
-
-```sh
+```bash
+pnpm install
 pnpm run deploy
 ```
 
-It prints the app's address and who can open it. Run it again for every change you want live.
+### Provider Credentials
 
-The first deploy puts the app's Worker, its D1 database and its hostname with a certificate in your Cloudflare account, then redeploys the Gateway so it serves the app (upgrading the Gateway when your EveryApp checkout is newer than the one online). No Gateway yet? It offers to install one first. Later deploys change only the app. What it all costs: https://everyapp.com/docs/how-it-works#what-it-costs.
+OpenHerald works immediately with the Mock/Dry-Run adapter. When configuring live social API keys after deploy, run:
 
-## Use it from Claude, ChatGPT or Cursor
+```bash
+everyapp configure open-herald
+```
 
-Its tools are served by your Gateway at `https://<your gateway>/mcp`: https://everyapp.com/docs/connect-ai
+See [`docs/PROVIDERS.md`](./docs/PROVIDERS.md) for all environment/secret names and local `.dev.vars` setup.
+
+## Local Development
+
+```bash
+pnpm install
+pnpm dev            # Starts http://open-herald.localhost:8787
+pnpm types:check    # Worker types + TypeScript check
+pnpm test           # Vitest unit & tenant-isolation tests
+pnpm run build      # Client + Worker bundle build
+```
+
+See [`docs/LOCAL_DEVELOPMENT.md`](./docs/LOCAL_DEVELOPMENT.md) for architecture details, Cloudflare bindings, database migrations, and release packaging.
+
+## Roadmap
+
+- Live OAuth callback handlers, encrypted token storage, and token refresh flows.
+- Native HTTP publish adapters starting with Bluesky (AT Protocol), Mastodon, Discord webhooks, Slack bot tokens, and X/LinkedIn/Meta/YouTube/TikTok APIs.
+- AI caption adaptation routed through the EveryApp Gateway (`everyapp provider add <provider>`).
+- Recurring post queues and optimal posting time slots.
+
+## Contributing
+
+Open an issue describing the bug, platform adapter, or workflow you'd like to improve. Pull requests should pass `pnpm types:check`, `pnpm test`, and `pnpm run build`.

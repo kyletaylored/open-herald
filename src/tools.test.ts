@@ -1,15 +1,11 @@
 import { fileURLToPath } from "node:url";
+import { callTool, listTools, testEnv } from "@every-app/sdk/testing";
 import { createClient } from "@libsql/client";
-import { callTool, listTools } from "@every-app/sdk/testing";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as schema from "@/db/schema";
 
-// The tools called the way the Gateway calls them for an AI client: each
-// with an identity minted for the one call, through the SDK's tools
-// endpoint, which checks the caller's scopes and the input. The same
-// in-memory SQLite as todos.test.ts stands in for D1.
 const testDb = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("@/db", () => ({
   get db() {
@@ -19,6 +15,39 @@ vi.mock("@/db", () => ({
 
 const { tools } = await import("./tools");
 
+const env = testEnv({ appId: "open-herald" });
+const alice = {
+  id: "alice",
+  email: "alice@example.com",
+  orgId: "org-1",
+  orgRole: "owner" as const,
+};
+const bob = {
+  id: "bob",
+  email: "bob@example.com",
+  orgId: "org-2",
+  orgRole: "owner" as const,
+};
+
+function unwrapResult<T>(
+  response: Awaited<ReturnType<typeof callTool>>,
+): T {
+  if ("error" in response) {
+    throw new Error(response.error.message);
+  }
+  if (response.result.structuredContent !== undefined) {
+    return response.result.structuredContent as T;
+  }
+  const firstText = response.result.content.find(
+    (block): block is { type: "text"; text: string } =>
+      block.type === "text" && typeof block.text === "string",
+  );
+  if (!firstText) {
+    throw new Error("Tool returned no text or structured content.");
+  }
+  return JSON.parse(firstText.text) as T;
+}
+
 beforeAll(async () => {
   const db = drizzle(createClient({ url: ":memory:" }), { schema });
   await migrate(db, {
@@ -27,35 +56,50 @@ beforeAll(async () => {
   testDb.current = db;
 });
 
-describe("tools", () => {
-  it("lists each tool with its risk", async () => {
-    const { tools: listed } = await listTools(tools);
-    expect(listed.map(({ name, risk }) => [name, risk])).toEqual([
-      ["create_todo", "write"],
-      ["delete_todo", "write"],
-      ["list_todos", "read"],
-      ["update_todo", "write"],
-    ]);
+describe("OpenHerald AI tools", () => {
+  it("lists expected tools with honest risk metadata", async () => {
+    const listed = await listTools(tools, { env });
+    const byName = new Map(listed.tools.map((t) => [t.name, t]));
+    expect(byName.get("list_channels")?.risk).toBe("read");
+    expect(byName.get("list_posts")?.risk).toBe("read");
+    expect(byName.get("create_draft_post")?.risk).toBe("write");
+    expect(byName.get("delete_post")?.annotations?.destructiveHint).toBe(true);
   });
 
-  it("acts for the person calling, and only on their todos", async () => {
-    await callTool(
-      tools,
-      "create_todo",
-      { title: "Ana's" },
-      { user: { id: "ana" } },
+  it("scopes tool operations to the caller organization", async () => {
+    const created = unwrapResult<{ id: string; title: string }>(
+      await callTool(
+        tools,
+        "create_draft_post",
+        { title: "Hello", content: "Draft via tool", channelIds: [] },
+        { user: alice, env },
+      ),
     );
-    const bo = await callTool(tools, "list_todos", {}, { user: { id: "bo" } });
-    expect(bo).toMatchObject({ result: { content: [{ text: "[]" }] } });
-  });
 
-  it("refuses a caller whose connection may only read", async () => {
-    const response = await callTool(
-      tools,
-      "create_todo",
-      { title: "Nope" },
-      { scopes: ["mcp:read"] },
+    const alicePosts = unwrapResult<Array<{ id: string }>>(
+      await callTool(tools, "list_posts", {}, { user: alice, env }),
     );
-    expect(response).toMatchObject({ error: { code: "forbidden" } });
+    const bobPosts = unwrapResult<Array<{ id: string }>>(
+      await callTool(tools, "list_posts", {}, { user: bob, env }),
+    );
+
+    expect(alicePosts.map((p) => p.id)).toEqual([created.id]);
+    expect(bobPosts).toEqual([]);
+
+    const bobDelete = await callTool(
+      tools,
+      "delete_post",
+      { id: created.id },
+      { user: bob, env },
+    );
+    expect("error" in bobDelete || bobDelete.result.isError).toBe(true);
+
+    const aliceDelete = await callTool(
+      tools,
+      "delete_post",
+      { id: created.id },
+      { user: alice, env },
+    );
+    expect("error" in aliceDelete).toBe(false);
   });
 });

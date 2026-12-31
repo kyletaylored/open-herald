@@ -1,60 +1,77 @@
-// The app's tools for AI clients (Claude, Cursor, ...). The Gateway serves
-// them at /mcp and calls each with the signed-in user; the app never speaks
-// MCP itself. `risk` is honest (`read` or `write`), and a write tool that
-// deletes sets `destructive: true` so AI clients can ask first.
 import { ToolError, defineTools } from "@every-app/sdk/server";
 import { z } from "zod";
-import { emitIfCompleted } from "@/server/events";
-import * as todos from "@/server/todos";
+import * as channels from "@/server/channels";
+import * as dispatch from "@/server/dispatch";
+import * as posts from "@/server/posts";
 
 export const tools = defineTools(
   {
-    list_todos: {
-      description: "List the user's todos, completed ones included.",
+    list_channels: {
+      description: "List connected social channels in the organization.",
       risk: "read",
       input: z.object({}).strict(),
-      handler: (_input, { user }) => todos.listTodos(user.id),
+      handler: (_input, { user }) => channels.listChannels(user.orgId),
     },
-    create_todo: {
-      description: "Add a todo. The server assigns its id.",
+    list_posts: {
+      description:
+        "List scheduled, draft, published, or failed posts with optional filters.",
+      risk: "read",
+      input: posts.listPostsInput,
+      handler: (input, { user }) => posts.listPosts(user.orgId, input),
+    },
+    create_draft_post: {
+      description: "Create a draft social media post (with optional thread items).",
       risk: "write",
       idempotent: false,
-      input: todos.createTodoInput,
-      handler: (input, { user }) => todos.createTodo(user.id, input),
+      input: z
+        .object({
+          title: z.string().trim().max(140).nullable().optional(),
+          content: z.string().trim().min(1).max(10000),
+          channelIds: z.array(z.string().uuid()).max(25).default([]),
+        })
+        .strict(),
+      handler: (input, { user }) =>
+        posts.savePost(user.orgId, user.id, {
+          title: input.title ?? null,
+          status: "draft",
+          scheduledAt: null,
+          items: [{ content: input.content, mediaIds: [] }],
+          targets: input.channelIds.map((channelId) => ({ channelId })),
+        }),
     },
-    update_todo: {
-      description:
-        "Change a todo's title or completed state. Only the fields given change.",
+    schedule_post: {
+      description: "Schedule an existing post for a UTC ISO-8601 timestamp.",
       risk: "write",
       idempotent: true,
-      input: todos.updateTodoInput,
-      handler: async (input, { user, env, ctx }) => {
-        const todo = await todos.updateTodo(user.id, input);
-        emitIfCompleted(
-          { env, waitUntil: (promise) => ctx.waitUntil(promise) },
-          input,
-          todo,
-        );
-        return todo ?? raise("No todo with that id");
-      },
+      input: posts.reschedulePostInput,
+      handler: async (input, { user }) =>
+        (await posts.reschedulePost(user.orgId, input)) ??
+        raise("No post found with that id."),
     },
-    delete_todo: {
-      description: "Delete one todo for good.",
+    run_dispatch: {
+      description: "Run the due-post dispatch engine for the organization now.",
+      risk: "write",
+      idempotent: true,
+      input: z.object({}).strict(),
+      handler: (_input, { user }) =>
+        dispatch.dispatchDuePosts({ orgId: user.orgId, trigger: "manual" }),
+    },
+    delete_post: {
+      description: "Delete a post permanently.",
       risk: "write",
       destructive: true,
-      input: todos.deleteTodoInput,
+      input: posts.postIdInput,
       handler: async (input, { user }) =>
-        (await todos.deleteTodo(user.id, input)) ??
-        raise("No todo with that id"),
+        (await posts.deletePost(user.orgId, input)) ??
+        raise("No post found with that id."),
     },
   },
   {
     instructions:
-      "Never guess todo ids: call list_todos first when an id isn't already known.",
+      "Never guess channel or post IDs: call list_channels or list_posts first.",
   },
 );
 
-/** A message the model may read; any other error reaches it as "Internal error". */
 function raise(message: string): never {
   throw new ToolError(message);
 }
