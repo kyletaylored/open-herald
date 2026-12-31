@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { ensureUserMiddleware } from "@every-app/sdk/tanstack-start";
 import * as dispatch from "@/server/dispatch";
@@ -9,6 +10,14 @@ const publishNowInput = z
     trigger: z.enum(["publish_now", "retry"]).default("publish_now"),
   })
   .strict();
+
+function runtimeFromEnv() {
+  return {
+    env: env as unknown as Record<string, unknown>,
+    mediaBucket: env.MEDIA,
+    isBackground: false,
+  };
+}
 
 export const getOverviewMetrics = createServerFn()
   .middleware([ensureUserMiddleware])
@@ -24,6 +33,7 @@ export const runDispatchNow = createServerFn({ method: "POST" })
     dispatch.dispatchDuePosts({
       orgId: context.user.orgId,
       trigger: "manual",
+      runtime: runtimeFromEnv(),
     }),
   );
 
@@ -31,5 +41,10 @@ export const publishPostNow = createServerFn({ method: "POST" })
   .middleware([ensureUserMiddleware])
   .validator((data: unknown) => publishNowInput.parse(data))
   .handler(({ data, context }) =>
-    dispatch.publishPostNow(context.user.orgId, data.id, data.trigger),
+    dispatch.publishPostNow(
+      context.user.orgId,
+      data.id,
+      data.trigger,
+      runtimeFromEnv(),
+    ),
   );

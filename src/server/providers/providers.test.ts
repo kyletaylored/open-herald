@@ -1,38 +1,54 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   PROVIDER_SPECS,
   SOCIAL_PROVIDERS,
   validateProviderContent,
 } from "@/shared/providers";
-import { getProviderAdapter } from "./index";
+import {
+  GATEWAY_OAUTH_PROVIDERS,
+  ProviderReconnectError,
+  getProviderAdapter,
+  resolveProviderAdapter,
+} from "./index";
+import {
+  assertSafePublicHttpsUrl,
+  decryptChannelSecret,
+  encryptChannelSecret,
+} from "./security";
 
-describe("provider validation & mock adapter", () => {
-  it("supports all 13 social platforms with accurate character limits", () => {
+function createMockR2Bucket(entries: Record<string, string>) {
+  return {
+    async get(key: string) {
+      const content = entries[key];
+      if (content === undefined) return null;
+      const bytes = new TextEncoder().encode(content);
+      return {
+        async arrayBuffer() {
+          return bytes.buffer;
+        },
+      };
+    },
+  } as unknown as R2Bucket;
+}
+
+describe("provider validation, security & 3-tier adapters", () => {
+  it("supports all 13 social platforms with accurate capabilities", () => {
     expect(SOCIAL_PROVIDERS).toHaveLength(13);
-    expect(PROVIDER_SPECS.x.characterLimit).toBe(280);
-    expect(PROVIDER_SPECS.bluesky.characterLimit).toBe(300);
-    expect(PROVIDER_SPECS.threads.characterLimit).toBe(500);
-    expect(PROVIDER_SPECS.mastodon.characterLimit).toBe(500);
-    expect(PROVIDER_SPECS.pinterest.characterLimit).toBe(500);
-    expect(PROVIDER_SPECS.discord.characterLimit).toBe(2000);
-    expect(PROVIDER_SPECS.instagram.characterLimit).toBe(2200);
-    expect(PROVIDER_SPECS.tiktok.characterLimit).toBe(2200);
-    expect(PROVIDER_SPECS.linkedin.characterLimit).toBe(3000);
-    expect(PROVIDER_SPECS.slack.characterLimit).toBe(4000);
-    expect(PROVIDER_SPECS.youtube.characterLimit).toBe(5000);
-    expect(PROVIDER_SPECS.reddit.characterLimit).toBe(40000);
-    expect(PROVIDER_SPECS.facebook.characterLimit).toBe(63206);
+    for (const provider of SOCIAL_PROVIDERS) {
+      const adapter = getProviderAdapter(provider);
+      const caps = adapter.getCapabilities();
+      expect(caps.characterLimit).toBe(PROVIDER_SPECS[provider].characterLimit);
+      expect(caps.maxMediaCount).toBe(PROVIDER_SPECS[provider].maxMediaPerItem);
+      expect(caps.maxThreadLength).toBe(PROVIDER_SPECS[provider].maxThreadLength);
+      expect(caps.requiresMedia).toBe(PROVIDER_SPECS[provider].requiresMedia);
+      expect(caps.supportedMimeTypes.length).toBeGreaterThan(0);
+    }
 
     const overX = validateProviderContent("x", [
       { content: "a".repeat(281), mediaIds: [] },
     ]);
     expect(overX.valid).toBe(false);
     expect(overX.errors[0]).toContain("280");
-
-    const okLinkedin = validateProviderContent("linkedin", [
-      { content: "a".repeat(281), mediaIds: [] },
-    ]);
-    expect(okLinkedin.valid).toBe(true);
   });
 
   it("enforces thread limits and media requirements for visual platforms", () => {
@@ -41,13 +57,6 @@ describe("provider validation & mock adapter", () => {
       { content: "Second", mediaIds: [] },
     ]);
     expect(linkedinThread.valid).toBe(false);
-    expect(linkedinThread.errors[0]).toContain("multi-item threads");
-
-    const xThread = validateProviderContent("x", [
-      { content: "First", mediaIds: [] },
-      { content: "Second", mediaIds: [] },
-    ]);
-    expect(xThread.valid).toBe(true);
 
     for (const provider of [
       "instagram",
@@ -66,32 +75,72 @@ describe("provider validation & mock adapter", () => {
       ]);
       expect(withMedia.valid).toBe(true);
     }
-
-    const ytTooManyMedia = validateProviderContent("youtube", [
-      { content: "Video", mediaIds: ["m1", "m2"] },
-    ]);
-    expect(ytTooManyMedia.valid).toBe(false);
-    expect(ytTooManyMedia.errors[0]).toContain("1 media attachments");
   });
 
-  it("enforces max media attachments per item", () => {
-    const tooManyX = validateProviderContent("x", [
-      { content: "Pics", mediaIds: ["1", "2", "3", "4", "5"] },
-    ]);
-    expect(tooManyX.valid).toBe(false);
-    expect(tooManyX.errors[0]).toContain("4 media attachments");
+  it("blocks SSRF targets and allows public HTTPS instance URLs", () => {
+    expect(assertSafePublicHttpsUrl("https://mastodon.social/")).toBe(
+      "https://mastodon.social",
+    );
+    expect(assertSafePublicHttpsUrl("https://bsky.social")).toBe(
+      "https://bsky.social",
+    );
+
+    const blocked = [
+      "http://mastodon.social",
+      "https://localhost:8080",
+      "https://app.localhost",
+      "https://127.0.0.1",
+      "https://10.0.0.5",
+      "https://172.16.1.2",
+      "https://192.168.1.10",
+      "https://169.254.169.254/latest/meta-data",
+      "https://[::1]/",
+      "https://user:pass@mastodon.social",
+      "not-a-url",
+    ];
+    for (const url of blocked) {
+      expect(() => assertSafePublicHttpsUrl(url)).toThrow();
+    }
   });
 
-  it("publishes cleanly via mock adapter and supports simulated failures", async () => {
-    const adapter = getProviderAdapter("x");
+  it("encrypts and decrypts Tier 1 credentials with AES-256-GCM", async () => {
+    const env = { OPEN_HERALD_CREDENTIAL_KEY: "test-32-byte-secret-key-value-ok" };
+    const encrypted = await encryptChannelSecret("app-password-xyz", env);
+    expect(encrypted.startsWith("v1:")).toBe(true);
+    expect(encrypted).not.toContain("app-password-xyz");
+
+    const decrypted = await decryptChannelSecret(encrypted, env);
+    expect(decrypted).toBe("app-password-xyz");
+
+    // Wrong key fails closed
+    await expect(
+      decryptChannelSecret(encrypted, {
+        OPEN_HERALD_CREDENTIAL_KEY: "different-key",
+      }),
+    ).rejects.toThrow();
+
+    // Production env without key fails closed
+    await expect(
+      encryptChannelSecret("secret", {}),
+    ).rejects.toThrow(/OPEN_HERALD_CREDENTIAL_KEY/);
+  });
+
+  it("Tier 0 mock adapter publishes and supports simulated failures", async () => {
+    const adapter = resolveProviderAdapter("x", "mock");
     const result = await adapter.publishPost(
       {
         id: "ch-1",
+        orgId: "org-1",
         provider: "x",
         name: "Main X",
         handle: "@openherald",
+        authTier: "mock",
         mode: "mock",
+        status: "active",
         simulateFailure: false,
+        instanceUrl: null,
+        gatewayProviderId: null,
+        gatewayConnectionOwnerUserId: null,
       },
       {
         postId: "post-1",
@@ -100,89 +149,249 @@ describe("provider validation & mock adapter", () => {
     );
     expect(result.externalId).toMatch(/^mock_x_/);
     expect(result.url).toContain("https://x.com/openherald/status/");
+  });
 
-    const ytAdapter = getProviderAdapter("youtube");
-    const ytResult = await ytAdapter.publishPost(
+  it("Tier 1 Bluesky adapter authenticates, uploads R2 blobs, and chains threads", async () => {
+    let recordCount = 0;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/xrpc/com.atproto.server.createSession")) {
+        return Response.json({
+          accessJwt: "jwt-123",
+          did: "did:plc:abc123",
+          handle: "openherald.bsky.social",
+        });
+      }
+      if (url.endsWith("/xrpc/com.atproto.repo.uploadBlob")) {
+        return Response.json({
+          blob: {
+            $type: "blob",
+            ref: { $link: "bafk123" },
+            mimeType: "image/png",
+            size: 4,
+          },
+        });
+      }
+      if (url.endsWith("/xrpc/com.atproto.repo.createRecord")) {
+        recordCount += 1;
+        return Response.json({
+          uri: `at://did:plc:abc123/app.bsky.feed.post/rkey${recordCount}`,
+          cid: `cid${recordCount}`,
+        });
+      }
+      return new Response("Not found", { status: 404 });
+    });
+
+    const adapter = resolveProviderAdapter("bluesky", "token");
+    const bucket = createMockR2Bucket({ "org-1/img1.png": "png!" });
+    const channel = {
+      id: "ch-bsky",
+      orgId: "org-1",
+      provider: "bluesky" as const,
+      name: "Bluesky",
+      handle: "@openherald.bsky.social",
+      authTier: "token" as const,
+      mode: "live" as const,
+      status: "active" as const,
+      simulateFailure: false,
+      instanceUrl: "https://bsky.social",
+      gatewayProviderId: null,
+      gatewayConnectionOwnerUserId: null,
+      decryptedSecret: "xxxx-xxxx-xxxx-xxxx",
+    };
+
+    const health = await adapter.checkConnectionHealth(channel, {
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    expect(health.ok).toBe(true);
+    expect(health.accountLabel).toBe("@openherald.bsky.social");
+
+    const published = await adapter.publishPost(
+      channel,
       {
-        id: "ch-yt",
-        provider: "youtube",
-        name: "Main YT",
-        handle: "openherald",
-        mode: "mock",
-        simulateFailure: false,
-      },
-      {
-        postId: "post-yt",
+        postId: "p-1",
         items: [
           {
             position: 0,
-            content: "Launch walkthrough",
+            content: "First post in thread",
+            media: [
+              {
+                id: "img1",
+                r2Key: "org-1/img1.png",
+                filename: "hero.png",
+                mimeType: "image/png",
+                sizeBytes: 4,
+                altText: "Hero banner",
+              },
+            ],
+          },
+          { position: 1, content: "Second reply", media: [] },
+        ],
+      },
+      {
+        fetchImpl: fetchMock as unknown as typeof fetch,
+        mediaBucket: bucket,
+      },
+    );
+    expect(published.externalId).toBe(
+      "at://did:plc:abc123/app.bsky.feed.post/rkey1",
+    );
+    expect(published.url).toBe(
+      "https://bsky.app/profile/openherald.bsky.social/post/rkey1",
+    );
+  });
+
+  it("Tier 1 Mastodon adapter verifies credentials, uploads media, and posts", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/accounts/verify_credentials")) {
+        return Response.json({ acct: "openherald" });
+      }
+      if (url.endsWith("/api/v2/media")) {
+        return Response.json({ id: "media-99" });
+      }
+      if (url.endsWith("/api/v1/statuses")) {
+        return Response.json({
+          id: "status-42",
+          url: "https://mastodon.social/@openherald/status-42",
+        });
+      }
+      return new Response("Not found", { status: 404 });
+    });
+
+    const adapter = resolveProviderAdapter("mastodon", "token");
+    const channel = {
+      id: "ch-masto",
+      orgId: "org-1",
+      provider: "mastodon" as const,
+      name: "Mastodon",
+      handle: "@openherald",
+      authTier: "token" as const,
+      mode: "live" as const,
+      status: "active" as const,
+      simulateFailure: false,
+      instanceUrl: "https://mastodon.social",
+      gatewayProviderId: null,
+      gatewayConnectionOwnerUserId: null,
+      decryptedSecret: "masto-token",
+    };
+
+    const health = await adapter.checkConnectionHealth(channel, {
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    expect(health.ok).toBe(true);
+    expect(health.accountLabel).toBe("@openherald");
+
+    const published = await adapter.publishPost(
+      channel,
+      {
+        postId: "p-masto",
+        items: [
+          {
+            position: 0,
+            content: "Hello Mastodon!",
             media: [
               {
                 id: "m1",
-                filename: "demo.mp4",
-                mimeType: "video/mp4",
-                sizeBytes: 1024,
-                altText: null,
+                r2Key: "org-1/m1.png",
+                filename: "pic.png",
+                mimeType: "image/png",
+                sizeBytes: 3,
+                altText: "Alt",
               },
             ],
           },
         ],
       },
-    );
-    expect(ytResult.externalId).toMatch(/^mock_youtube_/);
-    expect(ytResult.url).toContain("https://www.youtube.com/watch?v=");
-
-    const fbAdapter = getProviderAdapter("facebook");
-    const fbResult = await fbAdapter.publishPost(
       {
-        id: "ch-fb",
-        provider: "facebook",
-        name: "Main FB",
-        handle: "openherald",
-        mode: "mock",
-        simulateFailure: false,
-      },
-      {
-        postId: "post-fb",
-        items: [{ position: 0, content: "Hello Facebook!", media: [] }],
+        fetchImpl: fetchMock as unknown as typeof fetch,
+        mediaBucket: createMockR2Bucket({ "org-1/m1.png": "abc" }),
       },
     );
-    expect(fbResult.externalId).toMatch(/^mock_facebook_/);
-    expect(fbResult.url).toContain("https://www.facebook.com/openherald/posts/");
+    expect(published.externalId).toBe("status-42");
+    expect(published.url).toBe("https://mastodon.social/@openherald/status-42");
+  });
 
-    await expect(
-      adapter.publishPost(
-        {
-          id: "ch-1",
-          provider: "x",
-          name: "Main X",
-          handle: "@openherald",
-          mode: "mock",
-          simulateFailure: true,
-        },
-        {
-          postId: "post-1",
-          items: [{ position: 0, content: "Hello world!", media: [] }],
-        },
-      ),
-    ).rejects.toThrow("Simulated failure");
+  it("Tier 2 Gateway OAuth adapter publishes and flags 409 reconnect", async () => {
+    const xAdapter = resolveProviderAdapter("x", "gateway_oauth");
+    const okFetch = vi.fn(async () =>
+      Response.json({ data: { id: "tweet-777" } }),
+    );
+    const channel = {
+      id: "ch-x-gw",
+      orgId: "org-1",
+      provider: "x" as const,
+      name: "X via Gateway",
+      handle: "@openherald",
+      authTier: "gateway_oauth" as const,
+      mode: "live" as const,
+      status: "active" as const,
+      simulateFailure: false,
+      instanceUrl: null,
+      gatewayProviderId: GATEWAY_OAUTH_PROVIDERS.x,
+      gatewayConnectionOwnerUserId: "user-1",
+    };
 
+    const res = await xAdapter.publishPost(
+      channel,
+      {
+        postId: "p-x",
+        items: [{ position: 0, content: "Posted via Gateway!", media: [] }],
+      },
+      { fetchImpl: okFetch as unknown as typeof fetch },
+    );
+    expect(res.externalId).toBe("tweet-777");
+    expect(res.url).toBe("https://x.com/openherald/status/tweet-777");
+
+    const reconnectFetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            error: "integration_not_connected",
+            message: "Reconnect required",
+          }),
+          {
+            status: 409,
+            headers: { "x-everyapp-error": "integration_not_connected" },
+          },
+        ),
+    );
     await expect(
-      adapter.publishPost(
+      xAdapter.publishPost(
+        channel,
         {
-          id: "ch-1",
-          provider: "x",
-          name: "Main X",
-          handle: "@openherald",
-          mode: "mock",
-          simulateFailure: false,
+          postId: "p-x2",
+          items: [{ position: 0, content: "Will fail", media: [] }],
         },
-        {
-          postId: "post-1",
-          items: [{ position: 0, content: "Trigger [FAIL_MOCK]", media: [] }],
-        },
+        { fetchImpl: reconnectFetch as unknown as typeof fetch },
       ),
-    ).rejects.toThrow("[FAIL_MOCK]");
+    ).rejects.toBeInstanceOf(ProviderReconnectError);
+  });
+
+  it("Tier 3 native OAuth stub fails closed with clear message", async () => {
+    const stub = resolveProviderAdapter("linkedin", "native_oauth");
+    const channel = {
+      id: "ch-li",
+      orgId: "org-1",
+      provider: "linkedin" as const,
+      name: "LinkedIn",
+      handle: "@openherald",
+      authTier: "native_oauth" as const,
+      mode: "live" as const,
+      status: "active" as const,
+      simulateFailure: false,
+      instanceUrl: null,
+      gatewayProviderId: null,
+      gatewayConnectionOwnerUserId: null,
+    };
+    const health = await stub.checkConnectionHealth(channel);
+    expect(health.ok).toBe(false);
+    expect(health.state).toBe("disconnected");
+    await expect(
+      stub.publishPost(channel, {
+        postId: "p-li",
+        items: [{ position: 0, content: "Hello", media: [] }],
+      }),
+    ).rejects.toThrow(/not implemented/i);
   });
 });

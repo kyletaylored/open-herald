@@ -17,6 +17,11 @@ const media = await import("./media");
 const posts = await import("./posts");
 const dispatch = await import("./dispatch");
 
+const TEST_ENV = {
+  EVERYAPP_DEV: "1",
+  OPEN_HERALD_CREDENTIAL_KEY: "vitest-aes-key-open-herald-3-tier",
+};
+
 beforeAll(async () => {
   const db = drizzle(createClient({ url: ":memory:" }), { schema });
   await migrate(db, {
@@ -26,23 +31,39 @@ beforeAll(async () => {
 });
 
 describe("OpenHerald multi-tenancy & dispatch", () => {
-  it("isolates channels, posts, media, and dispatch logs by orgId and hides credentials", async () => {
-    const chA = await channels.createChannel("org-a", "user-a", {
-      provider: "x",
-      name: "Org A X",
-      handle: "orga",
-    });
+  it("isolates channels, Tier 1 token secrets, posts, media, and dispatch logs by orgId", async () => {
+    const chA = await channels.createChannel(
+      "org-a",
+      "user-a",
+      {
+        provider: "bluesky",
+        authTier: "token",
+        name: "Org A Bluesky",
+        handle: "orga.bsky.social",
+        instanceUrl: "https://bsky.social",
+        accessSecret: "super-secret-app-password",
+      },
+      TEST_ENV,
+    );
     const chB = await channels.createChannel("org-b", "user-b", {
-      provider: "bluesky",
-      name: "Org B BS",
-      handle: "orgb.bsky.social",
+      provider: "x",
+      authTier: "mock",
+      name: "Org B X",
+      handle: "orgb",
     });
 
+    // Secret & internal columns must never be returned to callers
     expect(Object.keys(chA)).not.toContain("credentialsEncrypted");
+    expect(Object.keys(chA)).not.toContain("gatewayConnectionOwnerUserId");
+    expect(JSON.stringify(chA)).not.toContain("super-secret-app-password");
+
     expect(await channels.listChannels("org-a")).toEqual([chA]);
     expect(await channels.listChannels("org-b")).toEqual([chB]);
     expect(await channels.getChannel("org-b", chA.id)).toBeNull();
     expect(await channels.deleteChannel("org-b", { id: chA.id })).toBeNull();
+    await expect(
+      channels.checkChannelHealth("org-b", chA.id, { env: TEST_ENV }),
+    ).rejects.toThrow("Channel not found");
 
     const assetA = await media.createMediaAssetRecord("org-a", "user-a", {
       id: crypto.randomUUID(),
@@ -81,13 +102,16 @@ describe("OpenHerald multi-tenancy & dispatch", () => {
     });
     expect(await posts.getPost("org-b", postA.id)).toBeNull();
     expect(await posts.deletePost("org-b", { id: postA.id })).toBeNull();
-    expect(await posts.duplicatePost("org-b", "user-b", { id: postA.id })).toBeNull();
+    expect(
+      await posts.duplicatePost("org-b", "user-b", { id: postA.id }),
+    ).toBeNull();
     expect(await posts.listPosts("org-b")).toEqual([]);
   });
 
   it("handles schedule -> dispatch -> published and prevents double-publish", async () => {
     const ch = await channels.createChannel("org-flow", "u1", {
       provider: "threads",
+      authTier: "mock",
       name: "Threads Flow",
       handle: "flow",
     });
@@ -128,6 +152,7 @@ describe("OpenHerald multi-tenancy & dispatch", () => {
   it("records sanitized failures with retryCount and allows retry after fix", async () => {
     const ch = await channels.createChannel("org-fail", "u1", {
       provider: "x",
+      authTier: "mock",
       name: "Flaky X",
       handle: "flaky",
       simulateFailure: true,
@@ -140,7 +165,11 @@ describe("OpenHerald multi-tenancy & dispatch", () => {
       targets: [{ channelId: ch.id }],
     });
 
-    const first = await dispatch.publishPostNow("org-fail", post.id, "publish_now");
+    const first = await dispatch.publishPostNow(
+      "org-fail",
+      post.id,
+      "publish_now",
+    );
     expect(first.status).toBe("failed");
 
     let reloaded = await posts.getPost("org-fail", post.id);
@@ -159,7 +188,6 @@ describe("OpenHerald multi-tenancy & dispatch", () => {
     reloaded = await posts.getPost("org-fail", post.id);
     expect(reloaded?.status).toBe("published");
 
-    // Duplicate & moveToDraft sanity check
     const copy = await posts.duplicatePost("org-fail", "u1", { id: post.id });
     expect(copy?.status).toBe("draft");
     expect(copy?.title).toBe("Fail Test (Copy)");
@@ -168,7 +196,6 @@ describe("OpenHerald multi-tenancy & dispatch", () => {
     expect(metrics.publishedThisWeek).toBeGreaterThanOrEqual(1);
     expect(metrics.activeChannels).toBe(1);
 
-    // Sanitizer test
     expect(
       dispatch.sanitizeErrorMessage(
         new Error("Auth failed: Bearer secret_token_123 api_key=abc999\nstack"),

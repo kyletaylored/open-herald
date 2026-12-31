@@ -37,6 +37,19 @@ export const dispatchTriggerValues = [
   "retry",
 ] as const;
 
+export const authTierValues = [
+  "mock",
+  "token",
+  "gateway_oauth",
+  "native_oauth",
+] as const;
+
+export const connectionStateValues = [
+  "connected",
+  "needs_reconnect",
+  "disconnected",
+] as const;
+
 export const channels = sqliteTable(
   "channels",
   {
@@ -47,6 +60,17 @@ export const channels = sqliteTable(
     name: text("name").notNull(),
     handle: text("handle").notNull(),
     avatarUrl: text("avatar_url"),
+    authTier: text("auth_tier", { enum: authTierValues })
+      .notNull()
+      .default("mock"),
+    instanceUrl: text("instance_url"),
+    gatewayProviderId: text("gateway_provider_id"),
+    gatewayConnectionOwnerUserId: text("gateway_connection_owner_user_id"),
+    connectionState: text("connection_state", { enum: connectionStateValues })
+      .notNull()
+      .default("connected"),
+    lastHealthCheckAt: text("last_health_check_at"),
+    lastHealthError: text("last_health_error"),
     mode: text("mode", { enum: ["mock", "live"] })
       .notNull()
       .default("mock"),
@@ -56,7 +80,7 @@ export const channels = sqliteTable(
     simulateFailure: integer("simulate_failure", { mode: "boolean" })
       .notNull()
       .default(false),
-    // Encrypted at rest when live OAuth tokens are stored; NEVER selected in API responses.
+    // AES-256-GCM encrypted Tier 1 secret; NEVER selected in public API responses.
     credentialsEncrypted: text("credentials_encrypted"),
     createdAt: text("created_at")
       .notNull()

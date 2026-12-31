@@ -16,13 +16,13 @@ Connect with Claude Code, ChatGPT, Codex, or Cursor through your EveryApp Gatewa
 - **Focused, fast UI** built with TanStack Start, React 19, Tailwind CSS v4, and Base UI primitives.
 - **No per-seat or per-channel subscriptions** — runs on your Cloudflare account behind your EveryApp Gateway.
 - **Strict multi-tenant isolation** — zero public routes, org-scoped D1 queries and R2 keys, redacted error logs, and no leaked credentials.
-- **Easy to fork and extend** with a clean `SocialProviderAdapter` interface.
+- **3-tier provider architecture** — start instantly with Mock/Dry-Run, connect direct token channels (Bluesky, Mastodon), or broker OAuth through your EveryApp Gateway / Composio.
 
 ## Core Workflows
 
 - **Content Calendar & Queue** — Month/week calendar and filterable list view with quick rescheduling, publish now, duplicate, move to draft, and retry.
 - **Multi-Channel Composer & R2 Media Library** — Single-post or thread/carousel authoring, per-channel overrides, live character counters, MIME/size-validated R2 uploads, and live platform preview cards.
-- **Connected Channels** — Manage accounts across 13 platforms with built-in Mock/Dry-Run mode and simulated failure toggles.
+- **Connected Channels (3-Tier Auth)** — Manage accounts across 13 platforms with Tier 0 Mock/Dry-Run, Tier 1 encrypted Token/App Password, Tier 2 EveryApp Gateway / Composio OAuth, and per-channel **Check Health** verification.
 - **Idempotent Dispatch Engine** — Cloudflare Cron Trigger (`*/5 * * * *`) + manual "Run Dispatch Now" control using atomic `scheduled -> publishing` claims.
 - **Activity & Dispatch Log** — Overview metrics, publish history, dispatch latencies, sanitized error messages, and one-click retries.
 
@@ -32,27 +32,38 @@ Connect with Claude Code, ChatGPT, Codex, or Cursor through your EveryApp Gatewa
 
 <img width="100%" alt="OpenHerald Activity and Dispatch Log" src="docs/screenshots/activity.png" />
 
+## 3-Tier Provider Architecture
+
+OpenHerald separates scheduling, previews, and dispatch from how each social platform authenticates using a single `SocialProviderAdapter` interface (`src/server/providers/types.ts`). Every adapter implements `getCapabilities()`, `validateContent()`, `publishPost()`, and `checkConnectionHealth()`.
+
+| Tier | Auth Model | What It's For |
+| --- | --- | --- |
+| **Tier 0 — Mock / Dry-Run** | None (default) | Enabled by default for all 13 platforms so `pnpm dev`, previews, cron scheduling, and tests work with zero external keys. Toggle **Simulate fail** or add `[FAIL_MOCK]` in a post to test retry flows and sanitized error logs. |
+| **Tier 1 — Direct Token / App Password** | Encrypted secret in D1 | Low-friction live publishing for **Bluesky** (AT Protocol handle + app password) and **Mastodon** (instance URL + access token), including real **R2 media uploads** and thread chaining. Instance URLs are validated against SSRF rules (public HTTPS only), and secrets are encrypted at rest with **AES-256-GCM** using `OPEN_HERALD_CREDENTIAL_KEY`. |
+| **Tier 2 — EveryApp Gateway / Composio OAuth** | Brokered by Gateway | Uses EveryApp's built-in OAuth broker (`integrationFetch()`, `integrationStatus()`, `connectUrl()`) for **X** (`x-oauth`) and **Slack** (`slack`, which also works via Composio). Zero raw OAuth client secrets or refresh tokens are stored in OpenHerald's database. UI tracks **Connected via Gateway**, **Needs Reconnect**, and **Disconnected** states. |
+| **Tier 3 — Direct Native OAuth Hooks** | Extensible stub | Reserved adapter contract (`native-oauth-stub.ts`) and private callback route (`/api/oauth/:provider/callback`, HTTP `501`) for platforms that require full OAuth app review later (LinkedIn, Meta, YouTube, TikTok, etc.). |
+
 ## Supported Platforms
 
 OpenHerald includes specs, validation rules, live preview cards, and optional credential declarations in `everyapp.config.ts` for **13 platforms**:
 
-| Platform | ID | Char Limit | Max Media / Item | Max Thread Items | Media Required |
-| --- | --- | ---: | ---: | ---: | --- |
-| X (Twitter) | `x` | 280 | 4 | 25 | No |
-| Bluesky | `bluesky` | 300 | 4 | 25 | No |
-| Threads | `threads` | 500 | 10 | 20 | No |
-| Mastodon | `mastodon` | 500 | 4 | 20 | No |
-| Pinterest | `pinterest` | 500 | 1 | 1 | Yes |
-| Discord | `discord` | 2,000 | 10 | 1 | No |
-| Instagram | `instagram` | 2,200 | 10 | 1 | Yes |
-| TikTok | `tiktok` | 2,200 | 10 | 1 | Yes |
-| LinkedIn | `linkedin` | 3,000 | 9 | 1 | No |
-| Slack | `slack` | 4,000 | 10 | 1 | No |
-| YouTube | `youtube` | 5,000 | 1 | 1 | Yes |
-| Reddit | `reddit` | 40,000 | 20 | 1 | No |
-| Facebook | `facebook` | 63,206 | 10 | 1 | No |
+| Platform | ID | Char Limit | Max Media / Item | Max Thread Items | Media Required | Live Adapter Tier |
+| --- | --- | ---: | ---: | ---: | --- | --- |
+| X (Twitter) | `x` | 280 | 4 | 25 | No | Tier 2 (`x-oauth`) + Tier 0 |
+| Bluesky | `bluesky` | 300 | 4 | 25 | No | Tier 1 (Token) + Tier 0 |
+| Threads | `threads` | 500 | 10 | 20 | No | Tier 3 (Hook) + Tier 0 |
+| Mastodon | `mastodon` | 500 | 4 | 20 | No | Tier 1 (Token) + Tier 0 |
+| Pinterest | `pinterest` | 500 | 1 | 1 | Yes | Tier 3 (Hook) + Tier 0 |
+| Discord | `discord` | 2,000 | 10 | 1 | No | Tier 3 (Hook) + Tier 0 |
+| Instagram | `instagram` | 2,200 | 10 | 1 | Yes | Tier 3 (Hook) + Tier 0 |
+| TikTok | `tiktok` | 2,200 | 10 | 1 | Yes | Tier 3 (Hook) + Tier 0 |
+| LinkedIn | `linkedin` | 3,000 | 9 | 1 | No | Tier 3 (Hook) + Tier 0 |
+| Slack | `slack` | 4,000 | 10 | 1 | No | Tier 2 (`slack` / Composio) + Tier 0 |
+| YouTube | `youtube` | 5,000 | 1 | 1 | Yes | Tier 3 (Hook) + Tier 0 |
+| Reddit | `reddit` | 40,000 | 20 | 1 | No | Tier 3 (Hook) + Tier 0 |
+| Facebook | `facebook` | 63,206 | 10 | 1 | No | Tier 3 (Hook) + Tier 0 |
 
-All 13 platforms currently run on the **Mock/Dry-Run adapter** so scheduling, validation, dispatching, and error recovery work end-to-end without API keys. See [`docs/PROVIDERS.md`](./docs/PROVIDERS.md) for credential setup and the adapter interface.
+See [`docs/PROVIDERS.md`](./docs/PROVIDERS.md) for full adapter details and local `.dev.vars` keys.
 
 ## OpenHerald MCP Tools
 
@@ -88,13 +99,22 @@ pnpm run deploy
 
 ### Provider Credentials
 
-OpenHerald works immediately with the Mock/Dry-Run adapter. When configuring live social API keys after deploy, run:
+OpenHerald runs immediately with Tier 0 Mock/Dry-Run channels. To enable live publishing:
 
 ```bash
+# Auto-generates OPEN_HERALD_CREDENTIAL_KEY (AES-256-GCM key for Tier 1 Bluesky/Mastodon secrets)
+# and lets you configure optional app settings/secrets
 everyapp configure open-herald
+
+# Enable Tier 2 Gateway-brokered OAuth for X and Slack
+everyapp provider add x-oauth
+everyapp provider add slack
+
+# Optional: enable Composio broker on your Gateway (supports Slack without registering an OAuth app)
+everyapp workspace composio on
 ```
 
-See [`docs/PROVIDERS.md`](./docs/PROVIDERS.md) for all environment/secret names and local `.dev.vars` setup.
+For local development, copy `.dev.vars.example` to `.dev.vars`. See [`docs/PROVIDERS.md`](./docs/PROVIDERS.md) for every variable and its purpose.
 
 ## Local Development
 
@@ -110,8 +130,7 @@ See [`docs/LOCAL_DEVELOPMENT.md`](./docs/LOCAL_DEVELOPMENT.md) for architecture 
 
 ## Roadmap
 
-- Live OAuth callback handlers, encrypted token storage, and token refresh flows.
-- Native HTTP publish adapters starting with Bluesky (AT Protocol), Mastodon, Discord webhooks, Slack bot tokens, and X/LinkedIn/Meta/YouTube/TikTok APIs.
+- Live Tier 3 direct OAuth adapters and callback implementations (LinkedIn, Instagram, Facebook, Threads, YouTube, TikTok, Pinterest, Reddit) and Discord webhooks.
 - AI caption adaptation routed through the EveryApp Gateway (`everyapp provider add <provider>`).
 - Recurring post queues and optimal posting time slots.
 

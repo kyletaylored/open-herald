@@ -9,7 +9,12 @@ import {
   posts,
 } from "@/db/schema";
 import type { SocialProviderId } from "@/shared/providers";
-import { getProviderAdapter } from "./providers";
+import {
+  ProviderReconnectError,
+  type ProviderRuntimeContext,
+  resolveProviderAdapter,
+} from "./providers";
+import { decryptChannelSecret } from "./providers/security";
 
 export type DispatchTrigger = "cron" | "manual" | "publish_now" | "retry";
 
@@ -51,7 +56,8 @@ export interface OverviewMetrics {
 }
 
 export function sanitizeErrorMessage(err: unknown): string {
-  const raw = err instanceof Error ? err.message : String(err ?? "Unknown error");
+  const raw =
+    err instanceof Error ? err.message : String(err ?? "Unknown error");
   // Redact obvious secret/token shapes and strip stack lines
   const singleLine = raw.split("\n")[0] ?? "Publish failed";
   const redacted = singleLine
@@ -76,13 +82,16 @@ function parseMediaIds(raw: string): string[] {
 async function executeClaimedPost(
   post: typeof posts.$inferSelect,
   trigger: DispatchTrigger,
+  runtime?: ProviderRuntimeContext,
 ): Promise<{ status: "published" | "failed"; errorMessage?: string }> {
   const now = new Date().toISOString();
   const [items, targets, orgChannels] = await Promise.all([
     db
       .select()
       .from(postItems)
-      .where(and(eq(postItems.orgId, post.orgId), eq(postItems.postId, post.id))),
+      .where(
+        and(eq(postItems.orgId, post.orgId), eq(postItems.postId, post.id)),
+      ),
     db
       .select()
       .from(postTargets)
@@ -90,15 +99,7 @@ async function executeClaimedPost(
         and(eq(postTargets.orgId, post.orgId), eq(postTargets.postId, post.id)),
       ),
     db
-      .select({
-        id: channels.id,
-        provider: channels.provider,
-        name: channels.name,
-        handle: channels.handle,
-        mode: channels.mode,
-        status: channels.status,
-        simulateFailure: channels.simulateFailure,
-      })
+      .select()
       .from(channels)
       .where(eq(channels.orgId, post.orgId)),
   ]);
@@ -112,6 +113,7 @@ async function executeClaimedPost(
       ? await db
           .select({
             id: mediaAssets.id,
+            r2Key: mediaAssets.r2Key,
             filename: mediaAssets.filename,
             mimeType: mediaAssets.mimeType,
             sizeBytes: mediaAssets.sizeBytes,
@@ -213,19 +215,38 @@ async function executeClaimedPost(
 
     const startedAt = Date.now();
     try {
-      const adapter = getProviderAdapter(channel.provider);
+      let decryptedSecret: string | undefined;
+      if (channel.authTier === "token" && channel.credentialsEncrypted) {
+        decryptedSecret = await decryptChannelSecret(
+          channel.credentialsEncrypted,
+          runtime?.env,
+        );
+      }
+
+      const adapter = resolveProviderAdapter(channel.provider, channel.authTier);
       const result = await adapter.publishPost(
         {
           id: channel.id,
+          orgId: channel.orgId,
           provider: channel.provider,
           name: channel.name,
           handle: channel.handle,
+          authTier: channel.authTier,
           mode: channel.mode,
+          status: channel.status,
           simulateFailure: channel.simulateFailure,
+          instanceUrl: channel.instanceUrl,
+          gatewayProviderId: channel.gatewayProviderId,
+          gatewayConnectionOwnerUserId: channel.gatewayConnectionOwnerUserId,
+          decryptedSecret,
         },
         {
           postId: post.id,
           items: payloadItems,
+        },
+        {
+          ...runtime,
+          isBackground: runtime?.isBackground ?? trigger === "cron",
         },
       );
       const latencyMs = Math.max(0, Date.now() - startedAt);
@@ -269,6 +290,20 @@ async function executeClaimedPost(
       const errorMessage = sanitizeErrorMessage(err);
       anyFailure = true;
       lastError = errorMessage;
+
+      if (err instanceof ProviderReconnectError && err.needsReconnect) {
+        await db
+          .update(channels)
+          .set({
+            connectionState: "needs_reconnect",
+            lastHealthCheckAt: finishedAt,
+            lastHealthError: errorMessage,
+            updatedAt: finishedAt,
+          })
+          .where(
+            and(eq(channels.orgId, post.orgId), eq(channels.id, channel.id)),
+          );
+      }
 
       await db
         .update(postTargets)
@@ -336,6 +371,7 @@ export async function dispatchDuePosts(options?: {
   trigger?: DispatchTrigger;
   now?: string;
   limit?: number;
+  runtime?: ProviderRuntimeContext;
 }): Promise<DispatchRunSummary> {
   const nowIso = options?.now ?? new Date().toISOString();
   const trigger = options?.trigger ?? "manual";
@@ -364,7 +400,6 @@ export async function dispatchDuePosts(options?: {
   };
 
   for (const candidate of due) {
-    // Atomic claim: prevents double-publishing under concurrent crons/clicks.
     const [claimed] = await db
       .update(posts)
       .set({ status: "publishing", updatedAt: nowIso })
@@ -384,7 +419,7 @@ export async function dispatchDuePosts(options?: {
     }
 
     summary.processed += 1;
-    const outcome = await executeClaimedPost(claimed, trigger);
+    const outcome = await executeClaimedPost(claimed, trigger, options?.runtime);
     if (outcome.status === "published") {
       summary.published += 1;
     } else {
@@ -408,6 +443,7 @@ export async function publishPostNow(
   orgId: string,
   postId: string,
   trigger: DispatchTrigger = "publish_now",
+  runtime?: ProviderRuntimeContext,
 ): Promise<{ status: "published" | "failed"; errorMessage?: string }> {
   const nowIso = new Date().toISOString();
   const [claimed] = await db
@@ -428,7 +464,7 @@ export async function publishPostNow(
     );
   }
 
-  return executeClaimedPost(claimed, trigger);
+  return executeClaimedPost(claimed, trigger, runtime);
 }
 
 export async function listDispatchLogs(

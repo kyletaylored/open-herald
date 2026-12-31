@@ -13,11 +13,18 @@ export default {
   ...appHandler,
   scheduled(
     _controller: ScheduledController,
-    _env: Env,
+    env: Env,
     ctx: ExecutionContext,
   ) {
     ctx.waitUntil(
-      dispatchDuePosts({ trigger: "cron" }).catch((err) => {
+      dispatchDuePosts({
+        trigger: "cron",
+        runtime: {
+          env: env as unknown as Record<string, unknown>,
+          mediaBucket: env.MEDIA,
+          isBackground: true,
+        },
+      }).catch((err) => {
         console.error(
           JSON.stringify({
             event: "open_herald_cron_dispatch_error",
