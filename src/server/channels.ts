@@ -17,6 +17,7 @@ import {
   isGatewaySocialProvider,
   resolveProviderAdapter,
 } from "./providers";
+import { assertValidDiscordWebhookUrl } from "./providers/discord";
 import {
   assertSafePublicHttpsUrl,
   decryptChannelSecret,
@@ -100,19 +101,26 @@ export const createChannelInput = z
   .strict()
   .superRefine((val, ctx) => {
     if (val.authTier === "token") {
-      if (val.provider !== "bluesky" && val.provider !== "mastodon") {
+      if (
+        val.provider !== "bluesky" &&
+        val.provider !== "mastodon" &&
+        val.provider !== "discord"
+      ) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["provider"],
           message:
-            "Tier 1 token auth is currently supported for Bluesky and Mastodon.",
+            "Tier 1 token auth is currently supported for Bluesky, Mastodon, and Discord.",
         });
       }
       if (!val.accessSecret) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["accessSecret"],
-          message: "App password or access token is required for Tier 1 auth.",
+          message:
+            val.provider === "discord"
+              ? "Discord webhook URL is required for Tier 1 auth."
+              : "App password or access token is required for Tier 1 auth.",
         });
       }
       if (val.provider === "mastodon" && !val.instanceUrl) {
@@ -236,7 +244,11 @@ export async function createChannel(
 
   let credentialsEncrypted: string | null = null;
   if (authTier === "token" && input.accessSecret) {
-    credentialsEncrypted = await encryptChannelSecret(input.accessSecret, env);
+    const secretToEncrypt =
+      input.provider === "discord"
+        ? assertValidDiscordWebhookUrl(input.accessSecret)
+        : input.accessSecret;
+    credentialsEncrypted = await encryptChannelSecret(secretToEncrypt, env);
   }
 
   const gatewayProviderId =

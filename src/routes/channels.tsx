@@ -97,7 +97,7 @@ function ChannelsPage() {
 
   const availableProviders: SocialProviderId[] =
     authTier === "token"
-      ? ["bluesky", "mastodon"]
+      ? ["bluesky", "mastodon", "discord"]
       : authTier === "gateway_oauth"
         ? ["x", "slack"]
         : [...SOCIAL_PROVIDERS];
@@ -122,7 +122,9 @@ function ChannelsPage() {
       setInstanceUrl(
         nextProvider === "bluesky"
           ? "https://bsky.social"
-          : "https://mastodon.social",
+          : nextProvider === "mastodon"
+            ? "https://mastodon.social"
+            : "",
       );
     }
   }
@@ -352,33 +354,49 @@ function ChannelsPage() {
 
         {authTier === "token" && (
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="channel-instance">
-                {provider === "bluesky"
-                  ? "PDS URL (HTTPS)"
-                  : "Mastodon Instance URL (HTTPS)"}
-              </Label>
-              <Input
-                id="channel-instance"
-                type="url"
-                placeholder={
-                  provider === "bluesky"
-                    ? "https://bsky.social"
-                    : "https://mastodon.social"
-                }
-                value={instanceUrl}
-                onChange={(e) => setInstanceUrl(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
+            {provider !== "discord" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="channel-instance">
+                  {provider === "bluesky"
+                    ? "PDS URL (HTTPS)"
+                    : "Mastodon Instance URL (HTTPS)"}
+                </Label>
+                <Input
+                  id="channel-instance"
+                  type="url"
+                  placeholder={
+                    provider === "bluesky"
+                      ? "https://bsky.social"
+                      : "https://mastodon.social"
+                  }
+                  value={instanceUrl}
+                  onChange={(e) => setInstanceUrl(e.target.value)}
+                />
+              </div>
+            )}
+            <div
+              className={
+                provider === "discord"
+                  ? "space-y-1.5 sm:col-span-2"
+                  : "space-y-1.5"
+              }
+            >
               <Label htmlFor="channel-secret">
-                {provider === "bluesky" ? "App Password" : "Access Token"}
+                {provider === "bluesky"
+                  ? "App Password"
+                  : provider === "discord"
+                    ? "Discord Webhook URL"
+                    : "Access Token"}
               </Label>
               <Input
                 id="channel-secret"
                 type="password"
                 autoComplete="new-password"
-                placeholder="Encrypted at rest with AES-256-GCM"
+                placeholder={
+                  provider === "discord"
+                    ? "https://discord.com/api/webhooks/..."
+                    : "Encrypted at rest with AES-256-GCM"
+                }
                 value={accessSecret}
                 onChange={(e) => setAccessSecret(e.target.value)}
               />

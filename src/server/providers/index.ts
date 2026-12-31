@@ -3,6 +3,7 @@ import {
   type SocialProviderId,
 } from "@/shared/providers";
 import { BlueskyProviderAdapter } from "./bluesky";
+import { DiscordWebhookProviderAdapter } from "./discord";
 import {
   GATEWAY_OAUTH_PROVIDERS,
   GatewayOAuthProviderAdapter,
@@ -23,6 +24,7 @@ const mockAdapters = new Map<SocialProviderId, SocialProviderAdapter>(
 const tokenAdapters = new Map<SocialProviderId, SocialProviderAdapter>([
   ["bluesky", new BlueskyProviderAdapter()],
   ["mastodon", new MastodonProviderAdapter()],
+  ["discord", new DiscordWebhookProviderAdapter()],
 ]);
 
 const gatewayOAuthAdapters = new Map<SocialProviderId, SocialProviderAdapter>([
@@ -71,7 +73,7 @@ export function resolveProviderAdapter(
     const adapter = tokenAdapters.get(provider);
     if (!adapter) {
       throw new Error(
-        `Tier 1 token auth is currently supported for Bluesky and Mastodon (got "${provider}").`,
+        `Tier 1 token auth is currently supported for Bluesky, Mastodon, and Discord (got "${provider}").`,
       );
     }
     return adapter;

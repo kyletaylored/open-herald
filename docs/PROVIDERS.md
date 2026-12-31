@@ -32,6 +32,7 @@ Implemented for low-friction direct publishing with full R2 media upload support
 
 - **Bluesky** (`src/server/providers/bluesky.ts`): AT Protocol `createSession` + `uploadBlob` (R2 images) + `createRecord` (single posts & threaded replies). Default PDS: `https://bsky.social` (`BLUESKY_SERVICE_URL`).
 - **Mastodon** (`src/server/providers/mastodon.ts`): Instance URL + access token, `POST /api/v2/media` (R2 media with alt text) + `POST /api/v1/statuses` (single posts & threads).
+- **Discord** (`src/server/providers/discord.ts`): Strictly validated Discord webhook URL (`discord.com` / `ptb.discord.com` / `canary.discord.com` / `discordapp.com`), encrypted at rest with AES-256-GCM, supporting JSON text posts and R2 `multipart/form-data` media uploads.
 
 **Security:**
 - User-supplied instance URLs are validated with `assertSafePublicHttpsUrl()` (`src/server/providers/security.ts`), blocking `http://`, embedded credentials, `localhost`, `.local`/`.internal`, and private/link-local/metadata IP ranges.

@@ -4,7 +4,14 @@ import {
   useNavigate,
   useRouter,
 } from "@tanstack/react-router";
-import { CalendarClock, Plus, Save, Send, Trash2 } from "lucide-react";
+import {
+  CalendarClock,
+  Plus,
+  Save,
+  Send,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -20,6 +27,7 @@ import { Input } from "@/client/components/ui/input";
 import { Label } from "@/client/components/ui/label";
 import { Textarea } from "@/client/components/ui/textarea";
 import type { MediaAssetSummary } from "@/server/media";
+import { adaptCaption } from "@/serverFunctions/ai";
 import { getChannels } from "@/serverFunctions/channels";
 import { publishPostNow } from "@/serverFunctions/dispatch";
 import { deleteMediaAsset, getMediaAssets } from "@/serverFunctions/media";
@@ -105,6 +113,7 @@ function ComposerPage() {
   const [mediaAssets, setMediaAssets] =
     useState<MediaAssetSummary[]>(initialAssets);
   const [saving, setSaving] = useState(false);
+  const [adaptingId, setAdaptingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const mediaMap = useMemo(
@@ -220,6 +229,32 @@ function ComposerPage() {
       setError(err instanceof Error ? err.message : "Failed to save post.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleAdaptWithAi(channelId: string, provider: (typeof channels)[number]["provider"]) {
+    const baseText = items[0]?.content.trim() ?? "";
+    if (!baseText) {
+      toast.error("Write a base post first before adapting with AI.");
+      return;
+    }
+    setAdaptingId(channelId);
+    try {
+      const result = await adaptCaption({
+        data: { content: baseText, provider, tone: "engaging" },
+      });
+      if (result.ok) {
+        setOverrides((prev) => ({ ...prev, [channelId]: result.text }));
+        toast.success(
+          `Adapted for ${PROVIDER_SPECS[provider].label} (${result.text.length}/${result.characterLimit})`,
+        );
+      } else {
+        toast.error(result.setup ?? result.error);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "AI adaptation failed");
+    } finally {
+      setAdaptingId(null);
     }
   }
 
@@ -405,16 +440,33 @@ function ComposerPage() {
                       </div>
 
                       {checked && (
-                        <Input
-                          placeholder={`Optional override for ${spec.label} (replaces item 1 text)`}
-                          value={overrideText}
-                          onChange={(e) =>
-                            setOverrides((prev) => ({
-                              ...prev,
-                              [channel.id]: e.target.value,
-                            }))
-                          }
-                        />
+                        <div className="flex gap-2">
+                          <Input
+                            placeholder={`Optional override for ${spec.label} (replaces item 1 text)`}
+                            value={overrideText}
+                            onChange={(e) =>
+                              setOverrides((prev) => ({
+                                ...prev,
+                                [channel.id]: e.target.value,
+                              }))
+                            }
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={adaptingId === channel.id}
+                            onClick={() =>
+                              void handleAdaptWithAi(
+                                channel.id,
+                                channel.provider,
+                              )
+                            }
+                          >
+                            <Sparkles className="size-3.5" />
+                            {adaptingId === channel.id ? "Adapting..." : "Adapt"}
+                          </Button>
+                        </div>
                       )}
                     </div>
                   );

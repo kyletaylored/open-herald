@@ -13,6 +13,7 @@ export default defineEveryApp({
     r2: ["MEDIA"],
   },
   // All routes stay private behind the EveryApp Gateway.
+  providers: ["openrouter"],
   capabilities: {
     members: {
       access: "read",
@@ -38,6 +39,14 @@ export default defineEveryApp({
   // Optional provider credentials and Gateway OAuth capabilities.
   // The app runs out-of-the-box with the Tier 0 Mock/Dry-Run adapter when unset.
   features: {
+    ai_drafting: {
+      name: "AI Caption Adaptation",
+      why: "Adapts base posts to each platform's tone and character limit via the EveryApp Gateway.",
+      providers: ["openrouter"],
+      steps: [
+        "Add OpenRouter on your Gateway: everyapp provider add openrouter.",
+      ],
+    },
     x: {
       name: "X (Twitter) — Gateway OAuth",
       why: "Publish posts and threads to X using EveryApp Gateway-brokered OAuth.",

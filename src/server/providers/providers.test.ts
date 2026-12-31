@@ -10,6 +10,7 @@ import {
   getProviderAdapter,
   resolveProviderAdapter,
 } from "./index";
+import { assertValidDiscordWebhookUrl } from "./discord";
 import {
   assertSafePublicHttpsUrl,
   decryptChannelSecret,
@@ -310,6 +311,99 @@ describe("provider validation, security & 3-tier adapters", () => {
     );
     expect(published.externalId).toBe("status-42");
     expect(published.url).toBe("https://mastodon.social/@openherald/status-42");
+  });
+
+  it("Tier 1 Discord webhook adapter validates URLs, checks health, posts JSON and R2 media", async () => {
+    expect(
+      assertValidDiscordWebhookUrl(
+        "https://discord.com/api/webhooks/123456789/abc_DEF-123",
+      ),
+    ).toBe("https://discord.com/api/webhooks/123456789/abc_DEF-123");
+
+    const invalid = [
+      "https://evil.example.com/api/webhooks/123456789/abc",
+      "http://discord.com/api/webhooks/123456789/abc",
+      "https://discord.com/api/not-a-webhook",
+      "https://127.0.0.1/api/webhooks/123456789/abc",
+    ];
+    for (const url of invalid) {
+      expect(() => assertValidDiscordWebhookUrl(url)).toThrow();
+    }
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (init?.method === "GET") {
+        return Response.json({ id: "123456789", name: "Announcements Bot" });
+      }
+      if (url.includes("?wait=true")) {
+        return Response.json({ id: "msg-555", channel_id: "chan-777" });
+      }
+      return new Response("Not found", { status: 404 });
+    });
+
+    const adapter = resolveProviderAdapter("discord", "token");
+    const channel = {
+      id: "ch-discord",
+      orgId: "org-1",
+      provider: "discord" as const,
+      name: "Discord",
+      handle: "#announcements",
+      authTier: "token" as const,
+      mode: "live" as const,
+      status: "active" as const,
+      simulateFailure: false,
+      instanceUrl: null,
+      gatewayProviderId: null,
+      gatewayConnectionOwnerUserId: null,
+      decryptedSecret: "https://discord.com/api/webhooks/123456789/abc_DEF-123",
+    };
+
+    const health = await adapter.checkConnectionHealth(channel, {
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    expect(health.ok).toBe(true);
+    expect(health.accountLabel).toBe("Announcements Bot");
+
+    const textRes = await adapter.publishPost(
+      channel,
+      {
+        postId: "p-d1",
+        items: [{ position: 0, content: "Hello Discord!", media: [] }],
+      },
+      { fetchImpl: fetchMock as unknown as typeof fetch },
+    );
+    expect(textRes.externalId).toBe("msg-555");
+    expect(textRes.url).toBe(
+      "https://discord.com/channels/@me/chan-777/msg-555",
+    );
+
+    const mediaRes = await adapter.publishPost(
+      channel,
+      {
+        postId: "p-d2",
+        items: [
+          {
+            position: 0,
+            content: "With image",
+            media: [
+              {
+                id: "m1",
+                r2Key: "org-1/m1.png",
+                filename: "banner.png",
+                mimeType: "image/png",
+                sizeBytes: 3,
+                altText: "Banner",
+              },
+            ],
+          },
+        ],
+      },
+      {
+        fetchImpl: fetchMock as unknown as typeof fetch,
+        mediaBucket: createMockR2Bucket({ "org-1/m1.png": "png" }),
+      },
+    );
+    expect(mediaRes.externalId).toBe("msg-555");
   });
 
   it("Tier 2 Gateway OAuth adapter publishes and flags 409 reconnect", async () => {
