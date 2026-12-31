@@ -81,6 +81,17 @@ export function AppShell({
                 <span className="hidden sm:inline">All apps</span>
               </a>
             ) : null}
+            <Link
+              to="/"
+              className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold tracking-tight text-foreground"
+            >
+              <img
+                src="/everyapp-icon.svg"
+                alt="OpenHerald"
+                className="size-6 rounded-md border border-border object-cover"
+              />
+              <span className="hidden sm:inline">OpenHerald</span>
+            </Link>
             {nav ?? <OpenHeraldNav />}
           </div>
           <ThemePreferenceRadio />

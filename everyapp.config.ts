@@ -7,6 +7,7 @@ export default defineEveryApp({
   name: "OpenHerald",
   description:
     "Social media scheduling, multi-channel composer, and content calendar.",
+  icon: "/everyapp-icon.svg",
   resources: {
     d1: ["DB"],
     r2: ["MEDIA"],

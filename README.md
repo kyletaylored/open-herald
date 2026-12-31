@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="public/everyapp-icon.svg" alt="OpenHerald logo" width="64" height="64" />
+</p>
+
 # OpenHerald
 
 > Open-source social media scheduler and content calendar on Cloudflare
