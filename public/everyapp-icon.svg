@@ -2,7 +2,7 @@
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
 <svg width="100%" height="100%" viewBox="0 0 1487 1316" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:affinity="https://www.affinity.studio/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linecap:round;stroke-linejoin:round;">
     <g id="bg" transform="matrix(1,0,0,1,-280,-366)">
-        <rect x="280" y="366" width="1487" height="1316" style="fill:rgb(10,11,16);"/>
+        <rect x="280" y="366" width="1487" height="1316" rx="220" ry="220" style="fill:rgb(10,11,16);"/>
     </g>
     <g id="trumpet" transform="matrix(1,0,0,1,-280,-366)">
         <path d="M451,1330L1141,822" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:20px;"/>

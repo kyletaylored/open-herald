@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1200" height="320" viewBox="0 0 1200 320" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="OpenHerald — Schedule posts, manage threads, and run your content calendar across 13 social platforms on Cloudflare and EveryApp.">
+  <defs>
+    <radialGradient id="herald-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#e5484d" stop-opacity="0.18" />
+      <stop offset="65%" stop-color="#e5484d" stop-opacity="0.04" />
+      <stop offset="100%" stop-color="#0a0b10" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- Outer EveryApp-style dark card -->
+  <rect x="0.5" y="0.5" width="1199" height="319" rx="16" fill="#0a0b10" stroke="#1f2430" />
+
+  <!-- Subtle accent glow behind the herald trumpet -->
+  <ellipse cx="198" cy="164" rx="170" ry="135" fill="url(#herald-glow)" />
+
+  <!-- Trumpet & flag logo (exact vector paths from public/everyapp-icon.svg, scaled cleanly into left slot) -->
+  <g transform="translate(46, 20) scale(0.21)" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linecap:round;stroke-linejoin:round;">
+    <g id="trumpet" transform="matrix(1,0,0,1,-280,-366)">
+        <path d="M451,1330L1141,822" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:20px;"/>
+        <path d="M1264.637,530.425C1240.637,655.425 1198,765 1138,827" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:20px;"/>
+        <path d="M1560.295,865.377L1314,502" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:20px;"/>
+        <path d="M1511.003,894C1392.003,875 1306,887 1205,930" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:20px;"/>
+        <path d="M1141,822L1210,928" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:20px;"/>
+        <path d="M482,1355L1395.014,734.518" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:20px;"/>
+        <path d="M489,1385L1209,928" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:20px;"/>
+        <path d="M452,1328L490,1384L445.297,1449.677L373.566,1343.825L452,1328" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:20px;"/>
+        <path d="M598,1317C603,1423 694.649,1522.018 872.473,1412.527" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:20px;"/>
+        <path d="M661,1279C650,1354 684,1456 872,1344" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:20px;"/>
+        <path d="M1198,936C1302,999 1344.871,1126 1177.871,1211" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:20px;"/>
+        <path d="M1127,981C1229,994 1277,1097 1172,1148" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:20px;"/>
+        <path d="M1484,416C1640.663,450.291 1742.707,605.596 1712,763" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:20px;"/>
+        <path d="M1468,495C1581.992,520.324 1656.151,633.35 1634,748" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:20px;"/>
+        <path d="M1452,574C1523.478,589.418 1570.102,660.251 1556,732" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:20px;"/>
+        <path d="M521,1323L521,1357M540,1310L540,1344M560,1298L560,1332M579,1285L579,1320M599,1273L599,1307M618,1260L618,1295M637,1248L637,1283M657,1235L657,1270M676,1223L676,1258M696,1210L696,1246M715,1198L715,1234M734,1185L734,1221M754,1173L754,1209M773,1160L773,1197M793,1148L793,1184M812,1135L812,1172M831,1123L831,1160M851,1110L851,1147M870,1098L870,1135M890,1079L890,1123M909,1068L909,1110M928,1057L928,1098M948,1041L948,1086M967,1029L967,1073M987,1013L987,1061M1006,1000L1006,1049M1025,988L1025,1037M1045,976L1045,1024M1064,961L1064,1012M1084,947L1084,1000M1103,935L1103,987M1122,923L1122,975M1142,908L1142,963M1161,897L1161,950" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:7.5px;"/>
+        <g transform="matrix(1.004025,0.006217,0.006217,1.009604,-10.006566,-13.973761)">
+            <path d="M1385,743L1480,889.752" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:7.5px;"/>
+        </g>
+        <g transform="matrix(0.976455,-0.036371,-0.036371,0.943816,44.483688,103.819116)">
+            <path d="M1385,743L1480,889.752" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:8.23px;"/>
+        </g>
+        <g transform="matrix(0.956477,-0.067232,-0.067232,0.896143,79.746786,191.910698)">
+            <path d="M1385,743L1480,889.752" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:8.84px;"/>
+        </g>
+        <g transform="matrix(0.936499,-0.098093,-0.098093,0.84847,115.009884,280.002279)">
+            <path d="M1385,743L1480,889.752" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:9.55px;"/>
+        </g>
+        <g transform="matrix(0.916521,-0.128954,-0.128954,0.800797,150.272982,368.093861)">
+            <path d="M1385,743L1480,889.752" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:10.38px;"/>
+        </g>
+        <g transform="matrix(0.896543,-0.159815,-0.159815,0.753124,185.536081,456.185442)">
+            <path d="M1385,743L1480,889.752" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:11.36px;"/>
+        </g>
+        <g transform="matrix(0.885154,-0.17741,-0.17741,0.725945,199.047333,510.675693)">
+            <path d="M1385,743L1480,889.752" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:12px;"/>
+        </g>
+        <g transform="matrix(0.865176,-0.208271,-0.208271,0.678272,234.310431,598.767275)">
+            <path d="M1385,743L1480,889.752" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:13.31px;"/>
+        </g>
+        <g transform="matrix(0.854726,-0.224413,-0.224413,0.653337,245.439952,649.578328)">
+            <path d="M1385,743L1480,889.752" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:14.1px;"/>
+        </g>
+        <g transform="matrix(0.440412,0,0,0.440412,637.190338,506.897602)">
+            <path d="M1385,743L1480,889.752" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:17.26px;"/>
+        </g>
+        <g transform="matrix(0.420791,-0,0,0.420791,649.028498,531.403531)">
+            <path d="M1385,743L1480,889.752" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:18.06px;"/>
+        </g>
+        <g transform="matrix(0.380891,0,-0,0.380891,688.95445,570.977497)">
+            <path d="M1385,743L1480,889.752" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:19.95px;"/>
+        </g>
+        <g transform="matrix(0.866025,-0.5,0.5,0.866025,-53.542662,547.27131)">
+            <path d="M1150,644.5C1150,628.77 1162.77,616 1178.5,616C1194.23,616 1207,628.77 1207,644.5" style="fill:none;stroke:white;stroke-width:20px;stroke-miterlimit:1.5;"/>
+        </g>
+        <path d="M1560.295,865.377L1314,502" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:20px;"/>
+        <g transform="matrix(0.866025,-0.5,0.5,0.866025,-53.542662,547.27131)">
+            <path d="M1150,644.5C1150,628.77 1162.77,616 1178.5,616C1194.23,616 1207,628.77 1207,644.5" style="fill:none;stroke:white;stroke-width:20px;stroke-miterlimit:1.5;"/>
+        </g>
+        <g transform="matrix(0.866025,-0.5,0.5,0.866025,192.75251,910.72339)">
+            <path d="M1207,644.5C1207,660.23 1194.23,673 1178.5,673C1162.77,673 1150,660.23 1150,644.5" style="fill:none;stroke:white;stroke-width:20px;stroke-miterlimit:1.5;"/>
+        </g>
+        <path d="M1264.637,530.425L1497.08,872.838L1511,894" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:20px;"/>
+        <path d="M1264.637,530.425C1240.637,655.425 1201,760 1141,822" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:20px;"/>
+        <g transform="matrix(0.866025,-0.5,0.5,0.866025,-53.542662,547.27131)">
+            <path d="M1150,644.5C1150,628.77 1162.77,616 1178.5,616C1194.23,616 1207,628.77 1207,644.5" style="fill:none;stroke:white;stroke-width:20px;stroke-miterlimit:1.5;"/>
+        </g>
+        <path d="M1264.637,530.425L1497.08,872.838L1511,894" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:20px;"/>
+        <g transform="matrix(0.866025,-0.5,0.5,0.866025,192.75251,910.72339)">
+            <path d="M1207,644.5C1207,660.23 1194.23,673 1178.5,673C1162.77,673 1150,660.23 1150,644.5" style="fill:none;stroke:white;stroke-width:20px;stroke-miterlimit:1.5;"/>
+        </g>
+        <path d="M1511.003,894C1392.003,875 1306,887 1205,930" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:20px;"/>
+        <path d="M1264.637,530.425L1511,894" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:20px;"/>
+        <g transform="matrix(0.866025,-0.5,0.5,0.866025,192.75251,910.72339)">
+            <path d="M1207,644.5C1207,660.23 1194.23,673 1178.5,673C1162.77,673 1150,660.23 1150,644.5" style="fill:none;stroke:white;stroke-width:20px;stroke-miterlimit:1.5;"/>
+        </g>
+        <g transform="matrix(0.252222,-0.14562,0.14562,0.252222,-24.718322,1357.031333)">
+            <path d="M1238.572,1082.406C1238.572,1092.734 1182.26,1096.693 1135.296,1098.199C1100.486,1099.313 1071.005,1072.748 1068.502,1038.01C1062.683,957.418 1052.484,815.89 1046.371,731.066C1043.47,690.827 1072.036,655.137 1111.933,649.152C1157,642.349 1207,636.571 1207,644.5" style="fill:none;stroke:white;stroke-width:68.67px;stroke-miterlimit:1.5;"/>
+        </g>
+    </g>
+    <g id="flag" transform="matrix(1,0,0,1,-280,-366)">
+        <path d="M874,1330L1172,1135L1172,1622L1023,1532L878,1621L874,1330Z" style="fill:none;fill-rule:nonzero;stroke:rgb(229,72,77);stroke-width:20px;stroke-linejoin:miter;stroke-miterlimit:10;"/>
+        <path d="M921,1362L1024,1296L1024,1475L921,1540L921,1362Z" style="fill:none;fill-rule:nonzero;stroke:rgb(229,72,77);stroke-width:7.5px;stroke-linejoin:miter;stroke-miterlimit:10;"/>
+        <path d="M1021,1298L1126,1230L1126,1540L1024,1475" style="fill:none;fill-rule:nonzero;stroke:rgb(229,72,77);stroke-width:7.5px;stroke-linejoin:miter;stroke-miterlimit:10;"/>
+        <path d="M1024,1323L1126,1255M1024,1351.688L1125,1281M1024,1382L1125,1309M1024,1413L1125,1338M1024,1443L1125,1367M1024,1471L1125,1395M1043.824,1487.633L1125,1424M1064.803,1501.002L1125,1453M1084.638,1513.642L1125,1482M1104.288,1526.164L1125,1510" style="fill:none;fill-rule:nonzero;stroke:rgb(229,72,77);stroke-width:7.5px;stroke-linejoin:miter;stroke-miterlimit:10;"/>
+    </g>
+  </g>
+
+  <!-- Right-side EveryApp-style typography -->
+  <text x="416" y="128" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="44" font-weight="700" letter-spacing="-0.02em">OpenHerald</text>
+  <text x="416" y="172" fill="#c9d1d9" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="20" font-weight="400">Schedule posts, manage threads, and run your content calendar</text>
+  <text x="416" y="200" fill="#c9d1d9" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="20" font-weight="400">across 13 social platforms on Cloudflare &amp; EveryApp.</text>
+  <text x="416" y="242" fill="#8b949e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="400">Social media scheduling  ·  EveryApp  ·  Cloudflare D1 + R2 + Cron  ·  MCP</text>
+</svg>
