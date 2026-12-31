@@ -2,18 +2,29 @@ import { defineEveryApp } from "@every-app/sdk";
 
 // defineEveryApp types the manifest. The Gateway keeps it; the Worker gets
 // the bindings it lists (env.DB, env.MEDIA), never the file.
+//
+// Top-level `providers`, `capabilities`, `secrets`, and `settings` power the
+// Gateway's "• Needs setup" tile pill and "Set up OpenHerald" modal.
+// Entries under `features` (required: false) show in the Optional section.
 export default defineEveryApp({
   id: "open-herald",
   name: "OpenHerald",
   description:
     "Social media scheduling, multi-channel composer, and content calendar.",
   icon: "/everyapp-icon.svg",
+  access: "everyone",
   resources: {
     d1: ["DB"],
     r2: ["MEDIA"],
   },
-  // All routes stay private behind the EveryApp Gateway.
-  providers: ["openrouter"],
+  // Required AI provider held by the Gateway (never stored inside OpenHerald).
+  // Triggers the Gateway's "Needs setup" modal until OpenRouter is configured.
+  providers: [
+    {
+      id: "openrouter",
+      why: "AI caption adaptation in the post composer runs on it.",
+    },
+  ],
   capabilities: {
     members: {
       access: "read",
@@ -28,49 +39,42 @@ export default defineEveryApp({
       why: "Publish scheduled messages to Slack channels via EveryApp Gateway OAuth or Composio.",
     },
   },
-  // Generated AES-256-GCM key used to encrypt Tier 1 channel credentials at rest in D1.
+  // Auto-generated AES-256-GCM key used to encrypt Tier 1 & Tier 3 channel credentials in D1.
   secrets: [
     {
       name: "OPEN_HERALD_CREDENTIAL_KEY",
       generate: true,
-      why: "AES-256-GCM key used to encrypt Tier 1 channel credentials at rest in D1.",
+      why: "AES-256-GCM key used to encrypt channel credentials at rest in D1.",
     },
   ],
-  // Optional provider credentials and Gateway OAuth capabilities.
-  // The app runs out-of-the-box with the Tier 0 Mock/Dry-Run adapter when unset.
+  // Optional platform integrations shown under "Optional" in the Gateway setup modal.
   features: {
-    "ai-drafting": {
-      name: "AI Caption Adaptation",
-      why: "Adapts base posts to each platform's tone and character limit via the EveryApp Gateway.",
-      providers: ["openrouter"],
-      steps: [
-        "Add OpenRouter on your Gateway: everyapp provider add openrouter.",
-      ],
-    },
     x: {
-      name: "X (Twitter) — Gateway OAuth",
-      why: "Publish posts and threads to X using EveryApp Gateway-brokered OAuth.",
+      name: "X (Twitter)",
+      why: "Publish posts and threads to X through EveryApp Gateway OAuth.",
       capabilities: ["x-oauth"],
       steps: [
-        "Register the x-oauth preset on your Gateway: everyapp provider add x-oauth.",
-        "Connect your X account in Settings -> Linked accounts (or from OpenHerald Channels).",
+        "Create a Web App (Confidential Client) with OAuth 2.0 enabled: https://console.x.com",
+        "Redirect URI: {gatewayUrl}/connect/x-oauth/callback",
+        "Register the client on your Gateway with: everyapp provider add x-oauth",
       ],
     },
     slack: {
-      name: "Slack — Gateway OAuth / Composio",
+      name: "Slack",
       why: "Publish scheduled messages to Slack channels via Gateway OAuth or Composio.",
       capabilities: ["slack"],
       steps: [
-        "Add a Slack OAuth client (everyapp provider add slack) or enable Composio (everyapp workspace composio on).",
-        "Connect your Slack account in OpenHerald Channels.",
+        "Create a Slack app with chat:write and channels:read bot scopes: https://api.slack.com/apps",
+        "Redirect URI: {gatewayUrl}/connect/slack/callback",
+        "Register on your Gateway with: everyapp provider add slack (or enable Composio with: everyapp workspace composio on).",
       ],
     },
     bluesky: {
-      name: "Bluesky (Tier 1 Token)",
-      why: "Publish posts and threads via AT Protocol handle + app password.",
+      name: "Bluesky",
+      why: "Publish posts, images, and threads via AT Protocol handle and app password.",
       steps: [
-        "Create an App Password under Bluesky Settings -> Privacy and Security -> App Passwords.",
-        "Connect the channel directly in OpenHerald Channels using Tier 1 Token authentication.",
+        "Create an App Password in Bluesky Settings -> Privacy and Security -> App Passwords: https://bsky.app/settings/app-passwords",
+        "Connect the channel directly inside OpenHerald Channels using Tier 1 Token authentication.",
       ],
       settings: [
         {
@@ -82,26 +86,26 @@ export default defineEveryApp({
       ],
     },
     mastodon: {
-      name: "Mastodon (Tier 1 Token)",
-      why: "Publish posts and threads to your Mastodon instance with an access token.",
+      name: "Mastodon",
+      why: "Publish posts, media, and threads to your Mastodon instance with an access token.",
       steps: [
-        "Create an access token under Mastodon -> Preferences -> Development with write:statuses and write:media scopes.",
-        "Connect the channel directly in OpenHerald Channels using Tier 1 Token authentication.",
+        "Create an access token with write:statuses and write:media scopes in Mastodon -> Preferences -> Development.",
+        "Connect the channel directly inside OpenHerald Channels using Tier 1 Token authentication.",
       ],
       settings: [
         {
           name: "MASTODON_INSTANCE_URL",
           type: "url",
-          how: "Optional default Mastodon server URL, e.g. https://mastodon.social",
+          how: "Optional default Mastodon instance URL, e.g. https://mastodon.social",
         },
       ],
     },
     linkedin: {
-      name: "LinkedIn (Tier 3 Hook)",
-      why: "Placeholder configuration for future direct OAuth publishing to LinkedIn.",
+      name: "LinkedIn",
+      why: "Publish updates to LinkedIn profiles via direct OAuth 2.0.",
       steps: [
-        "Create an app in the LinkedIn Developers Portal with w_member_social scope.",
-        "Set the callback URL to {appUrl}/api/oauth/linkedin/callback.",
+        "Create an app with Share on LinkedIn enabled: https://www.linkedin.com/developers/apps",
+        "Redirect URI: {appUrl}/api/oauth/linkedin/callback",
       ],
       secrets: [
         {
@@ -115,11 +119,11 @@ export default defineEveryApp({
       ],
     },
     threads: {
-      name: "Threads (Tier 3 Hook)",
-      why: "Placeholder configuration for future direct OAuth publishing to Meta Threads.",
+      name: "Threads",
+      why: "Publish text and threads to Meta Threads via direct OAuth 2.0.",
       steps: [
-        "Create a Meta App with the Threads API product enabled.",
-        "Configure the redirect URI as {appUrl}/api/oauth/threads/callback.",
+        "Create a Meta App with the Threads API product enabled: https://developers.facebook.com/apps",
+        "Redirect URI: {appUrl}/api/oauth/threads/callback",
       ],
       secrets: [
         {
@@ -133,11 +137,11 @@ export default defineEveryApp({
       ],
     },
     instagram: {
-      name: "Instagram (Tier 3 Hook)",
-      why: "Placeholder configuration for future direct OAuth publishing to Instagram Business/Creator accounts.",
+      name: "Instagram",
+      why: "Publish image and Reel posts to Instagram Business/Creator accounts.",
       steps: [
-        "Create a Meta App with Instagram Graph API permissions.",
-        "Set the redirect URI to {appUrl}/api/oauth/instagram/callback.",
+        "Create a Meta App with Instagram Graph API permissions: https://developers.facebook.com/apps",
+        "Redirect URI: {appUrl}/api/oauth/instagram/callback",
       ],
       secrets: [
         {
@@ -151,11 +155,11 @@ export default defineEveryApp({
       ],
     },
     facebook: {
-      name: "Facebook (Tier 3 Hook)",
-      why: "Placeholder configuration for future direct OAuth publishing to Facebook Pages.",
+      name: "Facebook",
+      why: "Publish updates to Facebook Pages via direct OAuth 2.0.",
       steps: [
-        "Create a Meta App with pages_manage_posts and pages_read_engagement permissions.",
-        "Set the redirect URI to {appUrl}/api/oauth/facebook/callback.",
+        "Create a Meta App with pages_manage_posts and pages_read_engagement: https://developers.facebook.com/apps",
+        "Redirect URI: {appUrl}/api/oauth/facebook/callback",
       ],
       secrets: [
         {
@@ -169,11 +173,11 @@ export default defineEveryApp({
       ],
     },
     tiktok: {
-      name: "TikTok (Tier 3 Hook)",
-      why: "Placeholder configuration for future direct OAuth publishing to TikTok.",
+      name: "TikTok",
+      why: "Publish videos via the TikTok Content Posting API.",
       steps: [
-        "Create an app in the TikTok Developer Portal and enable Content Posting API.",
-        "Add {appUrl}/api/oauth/tiktok/callback as a redirect URI.",
+        "Create an app with Content Posting API enabled: https://developers.tiktok.com/apps",
+        "Redirect URI: {appUrl}/api/oauth/tiktok/callback",
       ],
       secrets: [
         {
@@ -187,11 +191,12 @@ export default defineEveryApp({
       ],
     },
     youtube: {
-      name: "YouTube (Tier 3 Hook)",
-      why: "Placeholder configuration for future direct OAuth publishing via YouTube Data API v3.",
+      name: "YouTube",
+      why: "Upload videos and Shorts via the YouTube Data API v3.",
       steps: [
-        "Enable the YouTube Data API v3 in Google Cloud Console.",
-        "Create an OAuth 2.0 Client ID with redirect URI {appUrl}/api/oauth/youtube/callback.",
+        "Enable the YouTube Data API v3: https://console.cloud.google.com/apis/library/youtube.googleapis.com",
+        "Create an OAuth 2.0 Web client: https://console.cloud.google.com/apis/credentials",
+        "Redirect URI: {appUrl}/api/oauth/youtube/callback",
       ],
       secrets: [
         {
@@ -205,11 +210,11 @@ export default defineEveryApp({
       ],
     },
     pinterest: {
-      name: "Pinterest (Tier 3 Hook)",
-      why: "Placeholder configuration for future direct OAuth publishing to Pinterest.",
+      name: "Pinterest",
+      why: "Publish image and video Pins to Pinterest boards.",
       steps: [
-        "Create an app in the Pinterest Developers Portal with pins:write scope.",
-        "Add {appUrl}/api/oauth/pinterest/callback as a redirect URI.",
+        "Create an app with boards:read and pins:write scopes: https://developers.pinterest.com/apps/",
+        "Redirect URI: {appUrl}/api/oauth/pinterest/callback",
       ],
       secrets: [
         {
@@ -223,11 +228,11 @@ export default defineEveryApp({
       ],
     },
     reddit: {
-      name: "Reddit (Tier 3 Hook)",
-      why: "Placeholder configuration for future direct OAuth publishing to Reddit.",
+      name: "Reddit",
+      why: "Submit text and community posts to Reddit via OAuth 2.0.",
       steps: [
-        "Create a web app at https://www.reddit.com/prefs/apps.",
-        "Set the redirect URI to {appUrl}/api/oauth/reddit/callback.",
+        "Create a web app in Reddit App Preferences: https://www.reddit.com/prefs/apps",
+        "Redirect URI: {appUrl}/api/oauth/reddit/callback",
       ],
       secrets: [
         {
@@ -237,19 +242,6 @@ export default defineEveryApp({
         {
           name: "REDDIT_CLIENT_SECRET",
           how: "Reddit App Preferences -> Secret",
-        },
-      ],
-    },
-    discord: {
-      name: "Discord (Tier 3 Hook)",
-      why: "Placeholder configuration for future webhook publishing to Discord.",
-      steps: [
-        "In Discord, open Channel Settings -> Integrations -> Webhooks -> New Webhook.",
-      ],
-      secrets: [
-        {
-          name: "DISCORD_WEBHOOK_URL",
-          how: "Discord -> Channel Settings -> Integrations -> Webhooks -> Copy Webhook URL",
         },
       ],
     },

@@ -5,6 +5,7 @@ import {
   ExternalLink,
   KeyRound,
   Plus,
+  Settings2,
   ShieldCheck,
   Trash2,
 } from "lucide-react";
@@ -13,6 +14,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/client/components/AppShell";
 import { PageHeader } from "@/client/components/PageHeader";
 import { ProviderBadge } from "@/client/components/openherald/ProviderBadge";
+import { SetupModal } from "@/client/components/openherald/SetupModal";
 import { Badge } from "@/client/components/ui/badge";
 import { Button } from "@/client/components/ui/button";
 import { Checkbox } from "@/client/components/ui/checkbox";
@@ -123,6 +125,7 @@ function ChannelsPage() {
   const [simulateFailure, setSimulateFailure] = useState(false);
   const [busy, setBusy] = useState(false);
   const [checkingId, setCheckingId] = useState<string | null>(null);
+  const [setupOpen, setSetupOpen] = useState(false);
   const [slotDay, setSlotDay] = useState("1");
   const [slotTime, setSlotTime] = useState("09:00");
   const [slotChannelId, setSlotChannelId] = useState("org");
@@ -302,6 +305,23 @@ function ChannelsPage() {
       <PageHeader
         title="Connected Channels"
         description="3-tier provider architecture: Tier 0 Mock/Dry-Run, Tier 1 Encrypted Token/App Password, and Tier 2 EveryApp Gateway / Composio OAuth."
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setSetupOpen(true)}
+          >
+            <Settings2 className="size-3.5" />
+            Setup Guide
+          </Button>
+        }
+      />
+
+      <SetupModal
+        open={setupOpen}
+        onOpenChange={setSetupOpen}
+        gatewayStatuses={gatewayStatuses}
+        nativeOAuthStatuses={nativeOAuthStatuses}
       />
 
       <div className="space-y-3 rounded-xl border border-border bg-card p-5 shadow-xs">
